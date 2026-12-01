@@ -138,7 +138,7 @@ main 같은 보호 브랜치에 반영하려면 소유자 허가가 필요하다
 
 ### 판정할 수 없으면 차단 (`safety-fails-closed`)
 
-안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).
+안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅·최종 검증 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).
 
 - 왜: 판정하지 못한 명령을 통과시키면 안전 규칙이 가장 필요한 때에 동작하지 않는다.
 - 어디서 지키나: `hooks/scripts/safety/pretool.mjs`, `hooks/scripts/safety/context.mjs`, `hooks/hooks.json`
@@ -333,6 +333,14 @@ main 같은 보호 브랜치에 반영하려면 소유자 허가가 필요하다
 - 왜: 보안 점검과 정적 분석은 사람이 기억해서 돌려야만 실행됐다. 그래서 점검을 거치지 않은 버전이 출하 단계까지 갔다. 출하하는 커밋에 관문별 통과 표식을 묶어야 점검을 건너뛸 수 없다. 이미 통과한 관문은 다시 돌리지 않아서 같은 커밋에서 같은 점검을 반복하지 않는다.
 - 어디서 지키나: `hooks/scripts/quality/ship-gate.mjs`, `hooks/scripts/safety/git-guard.mjs`, `hooks/scripts/safety/owner-dialog.mjs`, `bin/lanekeeper-test-report`
 - 막혔을 때: 출하할 커밋을 체크아웃한 작업 폴더에서 안내 문구에 나온 명령(`lanekeeper-test-report gates-pass --name <관문>`)을 실행한다. 이름 없이 `lanekeeper-test-report gates-pass` 를 실행하면 아직 통과하지 않은 관문만 돈다. 실패하면 보고된 미달 사유를 고친 뒤 다시 돌린다. 명령이 비어 있으면 `.lanekeeper/config.json` 의 `release.gates` 에서 그 관문의 `command` 를 채운다.
+
+### 출하 최종 검증은 정해진 순서로, 검증 중에는 다른 레인의 무거운 실행 금지 (`final-verify-order`)
+
+출하 최종 검증은 `lanekeeper-final-verify start` 로 잠금을 만든 뒤 여섯 단계를 순서대로 진행한다: 1 점검 보고만 → 2 전체 e2e(결함 찾기) → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 다음 단계를 기록하지 않는다. 동결 뒤 제품 코드(`final_verify.product_paths`)가 바뀌면 `refreeze` 로 동결을 옮기고 5단계부터 다시 한다. 잠금이 있는 동안 허용 목록에 없는 레인은 전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지를 하지 않는다. 잠금을 바꾸는 명령(`freeze` · `refreeze` · `allow` · `end`)은 담당 세션만 쓰고, 잠금 파일은 손으로 고치지 않는다.
+
+- 왜: 단위 · DB 시험을 돌리는 동안 같은 시간에 돈 e2e 가 제품 결함을 찾았고, 그 수리가 시험 뒤에 머지됐다. 그래서 검증 결과가 출하 커밋과 맞지 않아 게이트 · 단위 · DB 시험을 다시 돌렸다. 또 다음 버전 레인이 격리 시험 스택을 멈추면서 최종 검증의 e2e 스택까지 꺼졌다. 결함을 찾는 일과 마지막 확인을 나누고 그 사이에 코드를 동결해야 무거운 검증을 한 번만 돌린다.
+- 어디서 지키나: `hooks/scripts/final-verify/guard.mjs`, `bin/lanekeeper-final-verify`, 설정 `project.final_verify.guard`
+- 막혔을 때: 막혔으면 `lanekeeper-final-verify status` 로 진행 상황을 보고, 검증이 끝날 때까지 가벼운 일만 한다. 이 레인이 검증을 맡아야 하면 담당 세션에 요청한다. 담당 세션만 `allow` 로 레인을 더할 수 있다. 잠금 파일이 깨졌다는 메시지가 나오면 담당 세션이 파일을 확인한 뒤 `end --force --reason <이유>` 로 지우고 다시 시작한다. 동결 뒤 제품 코드가 바뀌었다는 알림이 나오면 알림의 「다시 돌릴 범위」를 확인하고, `lanekeeper-final-verify refreeze --reason <이유>` 뒤 5단계와 6단계를 다시 한다.
 
 ### 번호는 먼저 예약 (`number-reservation`)
 

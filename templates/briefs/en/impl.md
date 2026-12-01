@@ -21,6 +21,7 @@
 - {{docs_search}}
 
 ## Do not
+- {{final_verify}}
 - Change files outside the owned list. Add features or refactor beyond the scope.
 - Using the owner's or production servers and databases. Use the test database and the lane ports only.
 - Killing processes on protected ports or killing processes by name pattern. Kill only PIDs you started.

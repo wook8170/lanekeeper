@@ -220,6 +220,7 @@ test('commands through a shell only where the user or project supplies the comma
   // trust as running it by hand. Adding a new place needs a security review.
   const allowed = new Map([
     ['bin/lanekeeper-docs', 'project.docs_sync.autofix and checks (apply · verify)'],
+    ['bin/lanekeeper-final-verify', 'project.final_verify.steps (run): the gate command the project config names'],
     ['bin/lanekeeper-slot', 'the command the user wraps'],
     ['bin/lanekeeper-test-report', 'project.gate.command (gate-pass)'],
     ['lib/review.mjs', 'project.review.guards'],

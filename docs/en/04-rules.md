@@ -1,6 +1,6 @@
 # Rules
 
-Lanekeeper keeps the 53 rules below with hooks and commands. For each rule this page says what it blocks, why, and how to fix the work when it blocks you.
+Lanekeeper keeps the 54 rules below with hooks and commands. For each rule this page says what it blocks, why, and how to fix the work when it blocks you.
 
 A hook gives one of three verdicts. Block: the command does not run. Ask: the user is asked whether to go on. Note: the command runs and the hook says what to do next.
 
@@ -54,19 +54,20 @@ The rules are grouped in the order a new user usually meets them: git and branch
 | 38 | Design review reaches high 0 before implementation | `design-adversarial-review` | Quality and documents |
 | 39 | Required checks pass before ship verification | `ship-precheck` | Quality and documents |
 | 40 | Release gates pass before shipping | `release-security-gate` | Quality and documents |
-| 41 | Reserve numbers first | `number-reservation` | Quality and documents |
-| 42 | Remove finished lane worktrees | `worktree-cleanup` | Quality and documents |
-| 43 | Owner decisions are written down | `owner-decisions-recorded` | Quality and documents |
-| 44 | Writing style per file kind | `style-per-file` | Quality and documents |
-| 45 | Mockup before a screen structure change | `mockup-first` | Quality and documents |
-| 46 | Finished work is reported as an artifact | `report-artifact` | Quality and documents |
-| 47 | Code flow through the code index | `codegraph-first` | Quality and documents |
-| 48 | No repeat calls on paths without an index | `codegraph-index-first` | Quality and documents |
-| 49 | Text search with rg | `rg-search` | Quality and documents |
-| 50 | Fix the root cause, not the symptom | `root-cause-fix` | Quality and documents |
-| 51 | No emoji in the product UI | `no-emoji-ui` | Quality and documents |
-| 52 | Offer codegraph when missing; install on consent | `codegraph-install` | Quality and documents |
-| 53 | Screen words follow the glossary | `glossary-terms` | Planned |
+| 41 | Ship final verification in a fixed order | `final-verify-order` | Quality and documents |
+| 42 | Reserve numbers first | `number-reservation` | Quality and documents |
+| 43 | Remove finished lane worktrees | `worktree-cleanup` | Quality and documents |
+| 44 | Owner decisions are written down | `owner-decisions-recorded` | Quality and documents |
+| 45 | Writing style per file kind | `style-per-file` | Quality and documents |
+| 46 | Mockup before a screen structure change | `mockup-first` | Quality and documents |
+| 47 | Finished work is reported as an artifact | `report-artifact` | Quality and documents |
+| 48 | Code flow through the code index | `codegraph-first` | Quality and documents |
+| 49 | No repeat calls on paths without an index | `codegraph-index-first` | Quality and documents |
+| 50 | Text search with rg | `rg-search` | Quality and documents |
+| 51 | Fix the root cause, not the symptom | `root-cause-fix` | Quality and documents |
+| 52 | No emoji in the product UI | `no-emoji-ui` | Quality and documents |
+| 53 | Offer codegraph when missing; install on consent | `codegraph-install` | Quality and documents |
+| 54 | Screen words follow the glossary | `glossary-terms` | Planned |
 
 ## Git and branches
 
@@ -177,7 +178,7 @@ Blocks deletions that cannot be undone and commands that cannot be judged. Risky
 
 ### 13. Blocked when the check cannot decide (`safety-fails-closed`)
 
-- Rule: When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard or the ship gate hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
+- Rule: When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard, the ship gate hook or the final verification hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
 - Why: Letting an unchecked command through switches the safety rules off exactly when they are needed.
 - If blocked: Run `/lanekeeper:doctor` to find the file and key with the error and fix it. Then check again with `lanekeeper-config validate`.
 - Message codes: `safety.config.*`, `safety.internal`
@@ -416,7 +417,16 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Message codes: `safety.release.*`
 - Enforced in: `hooks/scripts/quality/ship-gate.mjs`, `hooks/scripts/safety/git-guard.mjs`, `hooks/scripts/safety/owner-dialog.mjs`, `bin/lanekeeper-test-report`
 
-### 41. Reserve numbers first (`number-reservation`)
+### 41. Ship final verification in a fixed order (`final-verify-order`)
+
+- Rule: A ship final verification starts with a lock from `lanekeeper-final-verify start` and then runs six steps in order: 1 precheck report only, 2 full e2e to find defects, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is not recorded before the steps ahead of it are done. When product code (`final_verify.product_paths`) changes after the freeze, `refreeze` moves the freeze and step 5 runs again. While the lock exists, a lane that is not on the allowed list runs no full test suite, build, install, e2e or browser, and does not start or stop test stacks. Only the owner session runs the commands that change the lock (`freeze`, `refreeze`, `allow`, `end`), and nobody edits the lock file by hand.
+- Why: While the unit and DB tests ran, an e2e run at the same time found product defects, and their fixes were merged after the tests. The results then no longer matched the commit to ship, so the gate, unit and DB tests ran again. A next-version lane also stopped its isolated test stack and took the final e2e stack down with it. Separating the defect hunt from the last check, with a code freeze between them, lets the heavy checks run once.
+- If blocked: When blocked, check the progress with `lanekeeper-final-verify status` and do only light work until the verification ends. If this lane must take part, ask the owner session; only the owner session can add a lane with `allow`. When a message says the lock file is broken, the owner session checks the file, removes it with `end --force --reason <why>` and starts again. When a note says product code changed after the freeze, check what it says to run again, then `lanekeeper-final-verify refreeze --reason <why>` and run steps 5 and 6 again.
+- Message codes: `safety.final_verify.heavy`, `safety.final_verify.control`, `safety.final_verify.lock_write`, `safety.final_verify.broken`
+- Related settings: `project.final_verify.guard`
+- Enforced in: `hooks/scripts/final-verify/guard.mjs`, `bin/lanekeeper-final-verify`
+
+### 42. Reserve numbers first (`number-reservation`)
 
 - Rule: Numbered files (database migration scripts, decision records and so on) get their number reserved before they are created.
 - Why: If parallel lanes use the same number, the merge conflicts and the numbers must be reassigned.
@@ -424,14 +434,14 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `project.numbers`
 - Enforced in: `bin/lanekeeper-number`, `lib/numbers.mjs`
 
-### 42. Remove finished lane worktrees (`worktree-cleanup`)
+### 43. Remove finished lane worktrees (`worktree-cleanup`)
 
 - Rule: A finished lane worktree is merged into its target branch and then removed. Before removal, the processes started in it are stopped by PID.
 - Why: Processes left in an old worktree keep using the CPU. If work continues in a leftover folder, the handoff record splits in two.
 - If blocked: See what to clean up with `lanekeeper-reap` and remove the worktree with `lanekeeper-worktree remove <lane>`.
 - Enforced in: `bin/lanekeeper-worktree`, `bin/lanekeeper-reap`, `skills/resume/SKILL.md`
 
-### 43. Owner decisions are written down (`owner-decisions-recorded`)
+### 44. Owner decisions are written down (`owner-decisions-recorded`)
 
 - Rule: What the owner decides is kept as a decision record (`docs/decisions/`).
 - Why: A decision made only in conversation is unknown to the next session, so the same question is asked again.
@@ -439,7 +449,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `project.paths.decisions`
 - Enforced in: `skills/decide/SKILL.md`, `bin/lanekeeper-decide`
 
-### 44. Writing style per file kind (`style-per-file`)
+### 45. Writing style per file kind (`style-per-file`)
 
 - Rule: Documents and screen text use the style set for each file kind (`style.map`). Report-style documents keep no trace of the writing, no hype or metaphors, no unsupported judgments and no developer slang, and pass the three final-check questions.
 - Why: Without separate styles for screen text and reports, the text in one product reads inconsistently.
@@ -447,7 +457,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `project.style.map`
 - Enforced in: `skills/writing-style/SKILL.md`, `bin/lanekeeper-style`, `templates/briefs/ko/docs.md`
 
-### 45. Mockup before a screen structure change (`mockup-first`)
+### 46. Mockup before a screen structure change (`mockup-first`)
 
 - Rule: A change to the structure of a screen shows a mockup and gets a decision before it is implemented.
 - Why: If the structure is rejected after implementation, the work starts over.
@@ -456,7 +466,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `project.mockup`
 - Enforced in: `hooks/scripts/mockup/mockup-first.mjs`, `bin/lanekeeper-decide`
 
-### 46. Finished work is reported as an artifact (`report-artifact`)
+### 47. Finished work is reported as an artifact (`report-artifact`)
 
 - Rule: A report made with `/lanekeeper:report` publishes its result as an artifact. A project that keeps test result workbooks also has its newest workbook checked.
 - Why: A report given only in words cannot be checked from elsewhere, and its evidence such as captures and figures is not kept.
@@ -465,7 +475,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `personal.report.artifact_check`
 - Enforced in: `hooks/scripts/report/artifact-check.mjs`, `bin/lanekeeper-art`, `skills/report/SKILL.md`
 
-### 47. Code flow through the code index (`codegraph-first`)
+### 48. Code flow through the code index (`codegraph-first`)
 
 - Rule: Flow, callers and the impact of a change are checked with the code index (codegraph). Exact line numbers and strings are checked with text search.
 - Why: Following callers one text search at a time multiplies the searches. The index lacks line numbers and some call links, so text search is never blocked.
@@ -473,7 +483,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `project.codegraph.nudge`
 - Enforced in: `hooks/scripts/codegraph/nudge.mjs`, `hooks/scripts/codegraph/session-start.mjs`
 
-### 48. No repeat calls on paths without an index (`codegraph-index-first`)
+### 49. No repeat calls on paths without an index (`codegraph-index-first`)
 
 - Rule: codegraph is not called again for a path that has no index. Every new worktree is queued for indexing when it is created.
 - Why: Most index tool errors came from new worktrees that had no index yet. Calling the same path again only added cost.
@@ -482,7 +492,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `project.codegraph.auto_index`
 - Enforced in: `hooks/scripts/codegraph/deadpath.mjs`, `hooks/scripts/codegraph/record.mjs`, `bin/lanekeeper-index`
 
-### 49. Text search with rg (`rg-search`)
+### 50. Text search with rg (`rg-search`)
 
 - Rule: Recursive text search uses `rg` instead of `grep -r`. Sources with many Korean comments are searched with `rg -a`. Nothing is blocked; a note is added.
 - Why: `grep -r` walks node_modules and build output too, so it is slow and the results are mixed. grep takes Korean sources for binary files and leaves out matches.
@@ -490,7 +500,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `personal.search.rg_hint`
 - Enforced in: `hooks/scripts/codegraph/nudge.mjs`, `lib/search.mjs`
 
-### 50. Fix the root cause, not the symptom (`root-cause-fix`)
+### 51. Fix the root cause, not the symptom (`root-cause-fix`)
 
 - Rule: A symptom is not hidden with a stopgap or a workaround; the root cause is fixed. When it cannot be fixed now, the report says so and why.
 - Why: A defect patched over comes back under other conditions, and by then the original cause is harder to find.
@@ -498,7 +508,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `personal.session_rules.conduct`
 - Enforced in: `hooks/scripts/rules/session-start.mjs`, `rules/conduct.ko.md`
 
-### 51. No emoji in the product UI (`no-emoji-ui`)
+### 52. No emoji in the product UI (`no-emoji-ui`)
 
 - Rule: The product UI uses no emoji. Where an icon is needed, an icon resource (SVG and the like) is used.
 - Why: Emoji look and size differently on each operating system and font, so the same screen looks different on each device.
@@ -506,7 +516,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 - Related settings: `personal.session_rules.conduct`
 - Enforced in: `hooks/scripts/rules/session-start.mjs`, `rules/conduct.ko.md`
 
-### 52. Offer codegraph when missing; install on consent (`codegraph-install`)
+### 53. Offer codegraph when missing; install on consent (`codegraph-install`)
 
 - Rule: When codegraph is not installed, the agent does not install it on its own. It shows the user the install command once and installs and initialises it only when the user agrees. Queries in a worktree pass that worktree's path as `projectPath`.
 - Why: Following call flow with text search alone multiplies the searches. Without `projectPath` a worktree query returns an empty result.
@@ -518,7 +528,7 @@ Keeps reviews, reports and documents to the same standard. Most of these are gui
 
 Rules in the catalog with nothing that enforces them yet.
 
-### 53. Screen words follow the glossary (`glossary-terms`)
+### 54. Screen words follow the glossary (`glossary-terms`)
 
 - Rule: Words in screen text follow the project glossary.
 - Why: Calling one thing by different names on different screens confuses users.

@@ -145,6 +145,45 @@ lanekeeper-slot reap --orphans
 lanekeeper-slot reap --orphans --kill
 ```
 
+**Ship final verification lock.** `lanekeeper-final-verify` fixes the order of the last check before a ship. When the e2e run that hunts defects and the last check (gate, unit and DB tests) run at the same time, fixes merged in between make the check results stale and they run again. So the steps are recorded only in this order: 1 precheck report only, 2 full e2e, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is refused while an earlier one is not done. The command of each step goes in `project.final_verify.steps`.
+
+```
+lanekeeper-final-verify start --label 1.18 --allow-lane verify-e2e
+lanekeeper-final-verify run 1
+lanekeeper-final-verify run 2
+lanekeeper-final-verify done 3
+lanekeeper-final-verify freeze
+lanekeeper-final-verify run 5
+lanekeeper-final-verify done 6
+lanekeeper-final-verify end
+```
+
+The lock file is `<git common dir>/lanekeeper/final-verify.json`, so every worktree of the repository sees the same lock. While it exists, the hook `final-verify/guard` blocks a lane that is not allowed from running full tests, builds, installs, e2e or browsers, and from starting or stopping test stacks. Allowed are the worktree folder that created the lock, the owner lane and lanes added with `--allow-lane` or `allow`. Test stack commands are matched by the built-in group (`docker compose up/down` and so on) plus `project.final_verify.stack_patterns`. While the lock exists, `lanekeeper-style brief` puts a "final verification running" line in the "Do not" section of a brief. A dispatch whose brief lacks that line gets a note with the line to add. Creating the lock is the opt-in, so this hook also runs in a repository without `.lanekeeper/config.json` while the lock exists (`project.final_verify` then takes its defaults). `LANEKEEPER_ACTIVE=0` turns it off.
+
+Who may run what depends on the command. `run` and `done` are for the owner lane, an allowed lane, or a session without a lane in an allowed folder. `freeze`, `refreeze`, `allow` and `end` change the lock itself, so only the owner lane or a session in an allowed folder runs them. The hook blocks these commands and writes to the lock file (`rm`, `mv`, redirections, edit tools) by the same rule. A blocked lane is only told to ask the owner session.
+
+A subagent is judged by its lane, never by its folder. Its lane comes from `lanes.json` or the dispatch record (`dispatch.json`); the session's `LANEKEEPER_LANE` is not its lane. So a subagent without a lane cannot run heavy work while the lock exists, and only lanes the owner session added with `allow <lane>` can. The folder rule does not count a separate worktree inside an allowed folder as allowed. To allow a folder, write it with a slash (`allow ./folder`); a word without a slash is a lane name.
+
+A lock file that exists but cannot be read or misses fields still counts as a lock, and it allows nobody's heavy runs. `start` stops instead of overwriting it, and only `end --force --reason <why>` removes it. If the hook fails while a lock file exists, it blocks the call. Whether the drift note was already shown is kept in `final-verify-warned.json` beside the lock, so the hook never rewrites the lock file.
+
+When product code (`project.final_verify.product_paths`) reaches the integration branch after the freeze, the next Bash call gets one note with the changed files and what to run again: the unit tests of the changed packages (`rerun.unit`), plus the DB tests (`rerun.server`) when server code changed. Step 5 does not run in that state. `lanekeeper-final-verify refreeze --reason <why>` moves the freeze, and steps 5 and 6 run again. Finished verifications are recorded in `final-verify-history.jsonl`.
+
+When `product_paths` is empty, `start` warns, and every file except docs and version files (`docs/`, `*.md`, `CHANGELOG*`, `VERSION`) counts as product code. `.lanekeeper/config.json` decides the step commands, so a change to it after the freeze counts like a product code change whatever `product_paths` says. A rename counts both the old and the new path. `run` records the HEAD it started on, and records nothing when HEAD or tracked files changed while it ran. `run_timeout_minutes` limits how long a step command runs.
+
+The built-in heavy groups stay narrow so that they fit most projects. Put the project's own heavy commands in `project.final_verify.heavy_patterns`; they apply only while the lock exists and are not added to the run slot rules. An example for a pnpm monorepo:
+
+```json
+"final_verify": {
+  "product_paths": ["apps/", "packages/"],
+  "stack_patterns": ["\\bharness/cli\\.ts (start|stop)\\b"],
+  "heavy_patterns": [
+    "^pnpm( \\S+)* (test:pg|verify:all|gate|ship:precheck)\\b",
+    "^pnpm( \\S+)* (--filter|-F|-C|--dir) \\S+( \\S+)* test\\b",
+    "^(pkill|killall)\\b"
+  ]
+}
+```
+
 **Ports.** Protected port numbers and the lane port range live only in the machine settings (`~/.lanekeeper/machine.json`). Documents and briefs use names and get the number with `lanekeeper-port get <name> [--lane <lane>]`. The lane range starts at 41000 with 20 ports per lane, and lends named ports (web, web2, api, db, aux).
 
 ```

@@ -16,6 +16,7 @@ Answer {{question}}. Give the conclusion together with its evidence (file and li
 - Mark anything you could not confirm as unconfirmed. Do not fill gaps with guesses.
 
 ## Do not
+- {{final_verify}}
 - Change or create files (except the report). This lane is read-only.
 - Using the owner's or production servers and databases. Use the test database and the lane ports only.
 - Killing processes on protected ports or killing processes by name pattern. Kill only PIDs you started.

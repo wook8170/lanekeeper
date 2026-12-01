@@ -26,7 +26,7 @@ const commands = () => fs.readdirSync(path.join(ROOT, 'bin')).filter((f) => f.st
 const ABSENT_SKILLS = {}
 
 // Commands added after the wb- rename, so the move from wb has no row for them.
-const AFTER_WB = new Set(['lanekeeper-grant'])
+const AFTER_WB = new Set(['lanekeeper-grant', 'lanekeeper-final-verify'])
 
 // lanekeeper-* words that are names, not commands.
 const NOT_COMMANDS = new Set(['lanekeeper', 'lanekeeper-brief', 'lanekeeper-decision', 'lanekeeper-gate-pass', 'lanekeeper-security-pass', 'lanekeeper-release', 'lanekeeper-scratch'])

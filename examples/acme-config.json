@@ -8,5 +8,22 @@
       { "name": "security", "command": "pnpm security:release-check", "required": true }
     ],
     "tag_patterns": ["v*", "studio-v*"]
+  },
+  "final_verify": {
+    "product_paths": ["apps/", "packages/"],
+    "server_paths": ["apps/server/"],
+    "stack_patterns": ["\\bharness/cli\\.ts (start|stop)\\b"],
+    "heavy_patterns": [
+      "^pnpm( \\S+)* (test:pg|verify:all|gate|ship:precheck)\\b",
+      "^pnpm( \\S+)* (--filter|-F|-C|--dir) \\S+( \\S+)* test\\b",
+      "^(pkill|killall)\\b"
+    ],
+    "rerun": { "unit": "pnpm --filter ./{package} test", "server": "pnpm test:pg" },
+    "steps": {
+      "precheck": "pnpm ship:precheck --no-run",
+      "e2e": "npx playwright test",
+      "verify": "pnpm verify:all --skip=e2e,remote",
+      "docs": ""
+    }
   }
 }

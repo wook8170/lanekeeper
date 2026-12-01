@@ -1,12 +1,13 @@
 {
   "version": 1,
-  "_comment": "Pattern groups for commands that must run inside a lanekeeper-slot. machine.slots.heavy.patterns and machine.slots.browser.patterns name the groups that need each kind of slot. Each regex is matched, case-insensitively, against one simple command: its program name (without directory) followed by its arguments, separated by single spaces. Single-file test runs are deliberately not matched.",
+  "_comment": "Pattern groups for commands that must run inside a lanekeeper-slot. machine.slots.heavy.patterns and machine.slots.browser.patterns name the groups that need each kind of slot. Each regex is matched, case-insensitively, against one simple command: its program name (without directory) followed by its arguments, separated by single spaces. Single-file test runs are deliberately not matched. The stack group is not a slot group: lanekeeper-final-verify uses it to keep test stacks (containers) from being started or stopped while a final verification runs.",
   "groups": {
     "full-test": [
       "^(npm|pnpm|yarn|bun)( (-r|--recursive|-w|--workspaces|--if-present))*( run)? test(:all|:unit)?( --\\S+)*$",
       "^(pnpm|npm|yarn) (-r|--recursive|-w|--workspaces|workspaces foreach)\\b.* test\\b",
-      "^(npx |pnpm (exec )?|yarn |bunx )?vitest( run)?( --\\S+)*$",
-      "^(npx |pnpm (exec )?|yarn |bunx )?jest( --\\S+)*$",
+      "^(npx( -y| --yes)? |pnpm (exec |dlx )?|yarn (dlx )?|bunx )?vitest( run)?( --\\S+)*$",
+      "^node (\\S*/)?node_modules/(vitest/vitest\\.mjs|jest/bin/jest\\.js|\\.bin/(vitest|jest))( run)?( --\\S+)*$",
+      "^(npx( -y| --yes)? |pnpm (exec |dlx )?|yarn (dlx )?|bunx )?jest( --\\S+)*$",
       "^(python3? -m )?pytest( -\\S+)*$",
       "^cargo (test|nextest run)\\b",
       "^go test( -\\S+)* \\./\\.\\.\\.",
@@ -14,7 +15,7 @@
       "^(npx )?nx run-many\\b.*\\btest\\b"
     ],
     "e2e": [
-      "^(npx |pnpm (exec )?|yarn |bunx )?playwright test\\b",
+      "^(npx( -y| --yes)? |pnpm (exec |dlx )?|yarn (dlx )?|bunx )?playwright test\\b",
       "^(npx |pnpm (exec )?|yarn |bunx )?cypress run\\b",
       "^(npm|pnpm|yarn|bun)( -\\S+)*( run)? (test:)?e2e\\S*\\b"
     ],
@@ -47,6 +48,12 @@
     ],
     "cdp": [
       "--remote-debugging-(port|pipe)\\b"
+    ],
+    "stack": [
+      "^docker compose( \\S+)* (up|down|start|stop|restart|kill|rm)\\b",
+      "^docker-compose( \\S+)* (up|down|start|stop|restart|kill|rm)\\b",
+      "^(docker|podman|nerdctl) (start|stop|restart|kill|rm|run)\\b",
+      "^(docker|podman|nerdctl) container (start|stop|restart|kill|rm|run)\\b"
     ]
   }
 }

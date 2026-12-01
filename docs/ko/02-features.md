@@ -145,6 +145,45 @@ lanekeeper-slot reap --orphans
 lanekeeper-slot reap --orphans --kill
 ```
 
+**출하 최종 검증 잠금.** 출하 직전의 마지막 검증은 `lanekeeper-final-verify` 로 순서를 고정한다. 결함을 찾는 e2e 와 마지막 확인(게이트 · 단위 · DB 시험)을 같은 시간에 돌리면, 그 사이에 머지된 수리 때문에 확인 결과가 낡아 다시 돌리게 된다. 그래서 단계는 1 점검 보고만 → 2 전체 e2e → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림 순서로만 기록된다. 앞 단계가 끝나지 않았으면 다음 단계는 거부된다. 단계별 명령은 `project.final_verify.steps` 에 적는다.
+
+```
+lanekeeper-final-verify start --label 1.18 --allow-lane verify-e2e
+lanekeeper-final-verify run 1
+lanekeeper-final-verify run 2
+lanekeeper-final-verify done 3
+lanekeeper-final-verify freeze
+lanekeeper-final-verify run 5
+lanekeeper-final-verify done 6
+lanekeeper-final-verify end
+```
+
+잠금 파일은 `<git 공용 폴더>/lanekeeper/final-verify.json` 이라서 같은 저장소의 모든 워크트리가 같은 잠금을 본다. 잠금이 있는 동안 허용되지 않은 레인이 전체 시험 · 빌드 · 설치 · e2e · 브라우저를 돌리거나 시험 스택을 띄우고 멈추면 훅 `final-verify/guard` 가 막는다. 허용되는 것은 잠금을 만든 워크트리 폴더, 담당 레인, `--allow-lane` · `allow` 로 더한 레인이다. 시험 스택 명령은 기본 묶음(`docker compose up/down` 등)에 `project.final_verify.stack_patterns` 를 더해 판정한다. 잠금이 있으면 `lanekeeper-style brief` 가 지시서의 「금지」 절에 「최종 검증 중」 줄을 넣는다. 그 줄이 없는 지시서로 디스패치하면 훅이 넣을 줄을 알려 준다. 잠금을 만드는 일이 곧 사용 동의라서, 이 훅은 `.lanekeeper/config.json` 이 없는 저장소에서도 잠금이 있으면 동작한다(이때 `project.final_verify` 는 기본값). `LANEKEEPER_ACTIVE=0` 이면 동작하지 않는다.
+
+누가 무엇을 할 수 있는지는 명령마다 다르다. `run` · `done` 은 담당 레인, 허용 레인, 그리고 허용 폴더에서 레인 없이 실행한 세션이 쓴다. 잠금 자체를 바꾸는 `freeze` · `refreeze` · `allow` · `end` 는 담당 레인이나 허용 폴더의 세션만 쓴다. 훅도 같은 기준으로 이 명령들과 잠금 파일 쓰기(`rm` · `mv` · 리다이렉트 · 편집 도구)를 막는다. 막힌 레인에게는 담당 세션(owner)에 요청하라고만 알린다.
+
+서브에이전트는 폴더가 아니라 레인으로만 판정한다. 레인은 `lanes.json` 이나 디스패치 기록(`dispatch.json`)에서 찾는다. 세션의 `LANEKEEPER_LANE` 은 서브에이전트의 레인으로 보지 않는다. 그래서 레인이 없는 서브에이전트는 잠금 중에 무거운 실행을 하지 못하고, 담당 세션이 `allow <레인>` 으로 더한 레인만 실행한다. 폴더 판정에서는 허용 폴더 안에 따로 만든 워크트리를 허용 폴더로 보지 않는다. 폴더를 허용하려면 `allow ./폴더` 처럼 `/` 를 넣어 쓴다. `/` 가 없는 낱말은 레인 이름이다.
+
+잠금 파일이 있는데 읽을 수 없거나 필드가 빠졌으면 잠금이 있는 것으로 보고, 누구의 무거운 실행도 허용하지 않는다. `start` 는 그 파일을 덮어쓰지 않고 멈추며, `end --force --reason <이유>` 만 파일을 지운다. 훅 안에서 예외가 나도 잠금 파일이 있으면 호출을 막는다. 동결 뒤 변경 알림을 이미 냈는지는 잠금 옆의 `final-verify-warned.json` 에 적는다. 그래서 훅은 잠금 파일을 다시 쓰지 않는다.
+
+동결 뒤 통합 브랜치에 제품 코드(`project.final_verify.product_paths`) 변경이 들어오면, 다음 Bash 호출 때 바뀐 파일과 다시 돌릴 범위를 한 번 알린다. 범위는 바뀐 패키지의 단위 시험(`rerun.unit`)이고, 서버 코드가 바뀌었으면 DB 시험(`rerun.server`)도 들어간다. 이때 5단계는 실행되지 않는다. `lanekeeper-final-verify refreeze --reason <이유>` 로 동결을 옮기면 5단계와 6단계를 다시 한다. 끝낸 검증의 기록은 `final-verify-history.jsonl` 에 남는다.
+
+`product_paths` 가 비어 있으면 `start` 가 경고한다. 이때는 문서 · 버전 파일(`docs/` · `*.md` · `CHANGELOG*` · `VERSION`)을 뺀 모든 파일을 제품 코드로 본다. `.lanekeeper/config.json` 은 단계 명령을 정하는 파일이라서, `product_paths` 와 상관없이 동결 뒤에 바뀌면 제품 코드 변경과 같이 다룬다. 이름 바꿈은 옛 경로와 새 경로를 모두 센다. `run` 은 실행 전 HEAD 를 기록하고, 실행 중에 HEAD 나 추적 파일이 바뀌면 완료로 기록하지 않는다. 단계 명령의 실행 시간 제한은 `run_timeout_minutes` 로 정한다.
+
+기본 무거운 실행 묶음은 여러 프로젝트에 맞도록 좁게 잡았다. 그래서 프로젝트 고유의 무거운 명령은 `project.final_verify.heavy_patterns` 에 적는다. 이 패턴은 잠금 중에만 쓰고 실행 슬롯 판정에는 더하지 않는다. pnpm 모노레포의 예:
+
+```json
+"final_verify": {
+  "product_paths": ["apps/", "packages/"],
+  "stack_patterns": ["\\bharness/cli\\.ts (start|stop)\\b"],
+  "heavy_patterns": [
+    "^pnpm( \\S+)* (test:pg|verify:all|gate|ship:precheck)\\b",
+    "^pnpm( \\S+)* (--filter|-F|-C|--dir) \\S+( \\S+)* test\\b",
+    "^(pkill|killall)\\b"
+  ]
+}
+```
+
 **포트.** 보호 포트와 레인 포트 대역의 숫자는 머신 설정(`~/.lanekeeper/machine.json`)에만 둔다. 문서와 지시서는 이름만 쓰고 `lanekeeper-port get <이름> [--lane <레인>]` 으로 숫자를 얻는다. 레인 대역은 41000 부터 레인마다 20칸이다. 레인마다 이름별 포트(web·web2·api·db·aux)를 빌려 준다.
 
 ```

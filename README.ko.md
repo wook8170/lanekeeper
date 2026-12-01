@@ -116,6 +116,7 @@ mv .git/wb .git/lanekeeper     # 저장소마다, 레인 상태
 | PreToolUse (Agent, Task) | `dispatch/dispatch-guard` | 서브에이전트 호출의 모델, 레인 수, 지시서를 확인한다 |
 | PreToolUse (Agent, Task, Skill) | `quality/ship-gate` | 출하 검증을 시작하기 전에, 현재 커밋에서 필요한 품질 결과가 통과했는지 확인한다 |
 | PreToolUse (Bash) | `slots/slot-guard` | 무거운 명령을 `lanekeeper-slot` 안에서 실행하라고 알린다 |
+| PreToolUse (Bash, Agent, Task, Write, Edit, MultiEdit, NotebookEdit) | `final-verify/guard` | 출하 최종 검증 잠금이 있을 때만 동작한다. 허용되지 않은 레인의 무거운 실행과 시험 스택 기동 · 정지를 막는다. 잠금을 바꾸는 명령과 잠금 파일 쓰기는 담당 세션이 아니면 막는다. 그리고 동결 커밋 뒤 제품 코드 변경과 잠금을 적지 않은 지시서를 알린다. 잠금 파일이 있으면 `.lanekeeper/config.json` 이 없는 저장소에서도 동작한다 |
 | PreToolUse (Write, Edit, MultiEdit) | `mockup/mockup-first` | `project.mockup.decision_required` 가 켜져 있으면, 화면 구조를 바꾸기 전에 확정된 시안을 요구한다 |
 | PreToolUse (Write, Edit, MultiEdit) | `codestd/warn` | `project.code_standards.warn_hook` 이 켜져 있으면, 새로 쓰는 코드에 빈 catch·`.catch(() => 값)`·`console`, 주석의 이력 표식, 머리 주석 없는 새 파일, `readability.max_params` 를 넘는 함수, `readability.max_props` 를 넘는 화면 컴포넌트가 있을 때 경고를 더한다. 막지는 않는다 |
 | PreToolUse (Bash, Grep) | `codegraph/nudge` | 재귀 `grep` 대신 `rg` 를 쓰라고 알린다 |
@@ -131,7 +132,7 @@ mv .git/wb .git/lanekeeper     # 저장소마다, 레인 상태
 | StopFailure, SubagentStop, PreCompact | `checkpoint/checkpoint` | 레인 브랜치(`lanekeeper/*/l*`)에서만 동작한다. 추적 중인 파일의 변경을 `wip(lanekeeper)` 커밋으로 남긴다. 비밀 정보로 보이는 파일과 추적하지 않는 파일은 넣지 않는다. 푸시하지 않는다 |
 | SubagentStart, SubagentStop | `ledger/subagent` | 레인별 모델과 토큰 수를 `<git 공용 폴더>/lanekeeper/` 에 기록한다 |
 
-`settings.json` 은 서브에이전트 상태줄을 `lanekeeper-waves statusline` 으로 정한다. `bin/lanekeeper-*` 도구 25개는 사용자나 Claude 가 부를 때만 실행된다. 이 도구들은 필요할 때 외부 프로그램을 실행한다. 대상은 `git`, `gh`(PR 조회), `lsof`, `ps`, `codegraph`, `sqlite3`, `nice`, `python3`(엑셀), `cwebp`(그림 변환), `osascript`·`notify-send`(데스크톱 알림)이다. 프로젝트 설정에 사용자가 적은 명령도 실행한다. `lanekeeper-slot reap --orphans --kill` 은 목록에 오른 고아 프로세스를 PID 하나씩 종료하며, `--kill` 을 붙였을 때만 종료한다. `lanekeeper-worktree remove` 와 `lanekeeper-index orphans --apply` 도 사용자가 요청할 때만 지운다.
+`settings.json` 은 서브에이전트 상태줄을 `lanekeeper-waves statusline` 으로 정한다. `bin/lanekeeper-*` 도구 26개는 사용자나 Claude 가 부를 때만 실행된다. 이 도구들은 필요할 때 외부 프로그램을 실행한다. 대상은 `git`, `gh`(PR 조회), `lsof`, `ps`, `codegraph`, `sqlite3`, `nice`, `python3`(엑셀), `cwebp`(그림 변환), `osascript`·`notify-send`(데스크톱 알림)이다. 프로젝트 설정에 사용자가 적은 명령도 실행한다. `lanekeeper-slot reap --orphans --kill` 은 목록에 오른 고아 프로세스를 PID 하나씩 종료하며, `--kill` 을 붙였을 때만 종료한다. `lanekeeper-worktree remove` 와 `lanekeeper-index orphans --apply` 도 사용자가 요청할 때만 지운다.
 
 **자동 재개(기본 꺼짐).** `/lanekeeper:auto-retry on` 으로 켠 뒤 사용량 한도로 턴이 끝나면, Stop 훅이 한 번만 실행되는 작업을 등록한다. 등록 위치는 macOS 에서는 launchd 에이전트 `~/Library/LaunchAgents/lanekeeper.auto-retry.<id>.plist`, Linux 에서는 systemd 사용자 타이머, 그 밖에서는 백그라운드에서 기다리는 프로세스다. 리셋 시각이 되면 이 작업이 기본 권한 모드로 `claude --resume <id> -p <프롬프트>` 를 실행하고, 실행이 끝나면 등록을 지운다. 되돌리려면 `lanekeeper-retry off` 와 `lanekeeper-retry cancel all` 을 실행한다.
 
@@ -303,6 +304,8 @@ lanekeeper-slot reap          # 끝난 임대 회수
 |---|---|
 | `warn`(기본) | 실행은 그대로 두고, `lanekeeper-slot` 으로 감싼 명령을 Claude 에게 알려 준다 |
 | `deny` | 실행을 막고 감싼 명령을 안내한다 |
+
+**출하 최종 검증 잠금.** `lanekeeper-final-verify start` 가 `<git 공용 폴더>/lanekeeper/final-verify.json` 을 만들고, 그 뒤 단계는 순서대로만 기록된다: 1 점검 보고만 → 2 전체 e2e → 3 수리 → 4 코드 동결(`freeze`) → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. `end` 가 잠금을 지운다. 잠금이 있는 동안 훅 `final-verify/guard` 는 허용되지 않은 레인의 무거운 실행과 시험 스택 기동 · 정지를 막고(`project.final_verify.guard`), 동결 뒤 제품 코드가 바뀌면 다시 돌릴 범위를 알린다. `refreeze` 는 동결을 옮기고 5단계와 6단계를 되돌린다. 자세한 내용은 [docs/ko/02-features.md](docs/ko/02-features.md) 에 있다.
 
 **포트.** 보호 포트(`machine.ports.protected`)와 레인 포트 대역(`machine.ports.lane_range`) 숫자는 머신 설정에만 둔다. 문서와 지시서는 이름만 쓰고 `lanekeeper-port get <이름> [--lane <id>]` 로 값을 얻는다. 레인은 대역 하나(`per_lane` 이름별 포트)를 임대한다. 기본 대역은 41000 부터 레인마다 20칸씩이다(macOS AirPlay 가 쓰는 7000 대를 피한다). 보호 포트가 들어 있는 대역, 이미 다른 프로세스가 쓰는 포트가 있는 대역, 다른 레인이 임대한 대역은 건너뛴다. 임대 대장은 `<git-common-dir>/lanekeeper/ports.json` 이다.
 

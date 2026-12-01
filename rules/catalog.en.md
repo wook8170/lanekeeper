@@ -138,7 +138,7 @@ Agents do not write protected paths, Lanekeeper state files or Lanekeeper settin
 
 ### Blocked when the check cannot decide (`safety-fails-closed`)
 
-When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard or the ship gate hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
+When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard, the ship gate hook or the final verification hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
 
 - Why: Letting an unchecked command through switches the safety rules off exactly when they are needed.
 - Enforced in: `hooks/scripts/safety/pretool.mjs`, `hooks/scripts/safety/context.mjs`, `hooks/hooks.json`
@@ -333,6 +333,14 @@ Every required gate listed in `release.gates` (for example a security check, Son
 - Why: Security checks and static analysis ran only when someone remembered to run them, so versions reached the ship stage without them. Tying a pass stamp per gate to the shipped commit means no check can be skipped. A gate that already passed is not run again, so the same check is not repeated on the same commit.
 - Enforced in: `hooks/scripts/quality/ship-gate.mjs`, `hooks/scripts/safety/git-guard.mjs`, `hooks/scripts/safety/owner-dialog.mjs`, `bin/lanekeeper-test-report`
 - If blocked: In a working folder that has the commit to ship checked out, run the command the message names (`lanekeeper-test-report gates-pass --name <gate>`). `lanekeeper-test-report gates-pass` without a name runs only the gates that have not passed yet. If one fails, fix what it reports and run it again. If a command is empty, fill that gate's `command` in `release.gates` of `.lanekeeper/config.json`.
+
+### Ship final verification in a fixed order (`final-verify-order`)
+
+A ship final verification starts with a lock from `lanekeeper-final-verify start` and then runs six steps in order: 1 precheck report only, 2 full e2e to find defects, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is not recorded before the steps ahead of it are done. When product code (`final_verify.product_paths`) changes after the freeze, `refreeze` moves the freeze and step 5 runs again. While the lock exists, a lane that is not on the allowed list runs no full test suite, build, install, e2e or browser, and does not start or stop test stacks. Only the owner session runs the commands that change the lock (`freeze`, `refreeze`, `allow`, `end`), and nobody edits the lock file by hand.
+
+- Why: While the unit and DB tests ran, an e2e run at the same time found product defects, and their fixes were merged after the tests. The results then no longer matched the commit to ship, so the gate, unit and DB tests ran again. A next-version lane also stopped its isolated test stack and took the final e2e stack down with it. Separating the defect hunt from the last check, with a code freeze between them, lets the heavy checks run once.
+- Enforced in: `hooks/scripts/final-verify/guard.mjs`, `bin/lanekeeper-final-verify`, setting `project.final_verify.guard`
+- If blocked: When blocked, check the progress with `lanekeeper-final-verify status` and do only light work until the verification ends. If this lane must take part, ask the owner session; only the owner session can add a lane with `allow`. When a message says the lock file is broken, the owner session checks the file, removes it with `end --force --reason <why>` and starts again. When a note says product code changed after the freeze, check what it says to run again, then `lanekeeper-final-verify refreeze --reason <why>` and run steps 5 and 6 again.
 
 ### Reserve numbers first (`number-reservation`)
 

@@ -87,9 +87,9 @@ test('defer: a handoff hook in the Claude Code settings silences lanekeeper hand
   }
 })
 
-test('onFailure "block" is set on the safety, dispatch and ship-gate hooks only', () => {
+test('onFailure "block" is set on the safety, dispatch, ship-gate and final-verify hooks only', () => {
   const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks
   const all = Object.values(hooks).flatMap((groups) => groups.flatMap((g) => g.hooks))
   const blocking = all.filter((h) => h.onFailure === 'block').map((h) => h.command.split('/hooks/scripts/')[1]).sort()
-  assert.deepEqual(blocking, ['dispatch/dispatch-guard.mjs', 'quality/ship-gate.mjs', 'safety/pretool.mjs'])
+  assert.deepEqual(blocking, ['dispatch/dispatch-guard.mjs', 'final-verify/guard.mjs', 'quality/ship-gate.mjs', 'safety/pretool.mjs'])
 })

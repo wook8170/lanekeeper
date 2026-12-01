@@ -216,6 +216,18 @@ Placeholders are `{lane}`, `{date}`, `{slug}`, `{name}`, `{HHMM}`, `{stamp}` and
 | `project.release.security_required` | `false` | Older single setting. `true` adds the required gate `security` even when the command is empty, so it blocks until a command is set | `true` |
 | `project.release.security_stamp` | `"lanekeeper-security-pass"` | File name of the stamp of the gate `security` (`<git common dir>/lanekeeper/<name>.json`). Other gates use `lanekeeper-release-<name>-pass.json` | keep the default |
 | `project.release.tag_patterns` | `["v*"]` | Tag names that count as release tags. Pushing one checks the required gates on the tagged commit | `["v*","studio-v*"]` |
+| `project.final_verify.guard` | `"deny"` | While a ship final verification lock exists (`lanekeeper-final-verify start`), what happens to a heavy run (full tests, build, install, e2e, browser, test stack start or stop) from a lane that is not on the allowed list. `deny` blocks, `warn` only notes, `off` turns it off | `"warn"` |
+| `project.final_verify.product_paths` | `[]` | Paths that count as product code. A change under them after the freeze commit gets a note with what to run again and blocks step 5. When empty, `start` warns and every file except docs and version files (files under `docs/`, and `*.md`, `CHANGELOG` and `VERSION` in the top folder) counts. The check goes by path, so `src/changelog.ts` and `packages/a/VERSION` are product code. A change to `.lanekeeper/config.json` always counts, whatever this value is | `["apps/","packages/"]` |
+| `project.final_verify.server_paths` | `[]` | Server code paths. A change under them after the freeze adds `rerun.server` to what to run again | `["apps/server/"]` |
+| `project.final_verify.stack_patterns` | `[]` | Regular expressions (case-insensitive) for commands that start or stop a test stack, added to the built-in group `stack` (`docker compose up/down` and so on) | `["\\be2e/harness/cli\\.ts (start\|stop)\\b"]` |
+| `project.final_verify.heavy_patterns` | `[]` | Regular expressions (case-insensitive) for project commands that count as heavy only while the lock exists. They are not added to the run slot rules | `["^pnpm( \\S+)* (test:pg\|verify:all)\\b"]` |
+| `project.final_verify.run_timeout_minutes` | `0` | Time limit in minutes for a step command that `run` starts. 0 means no limit. A command over the limit is stopped and not recorded | `240` |
+| `project.final_verify.rerun.unit` | `""` | Unit test command to run again for each package changed after the freeze. `{package}` becomes the package folder (product path plus the next folder) | `"pnpm --filter ./{package} test"` |
+| `project.final_verify.rerun.server` | `""` | DB integration test command to run again when server code changed | `"pnpm test:pg"` |
+| `project.final_verify.steps.precheck` | `""` | Step 1 command (precheck report only), run by `lanekeeper-final-verify run 1`. When empty, run it yourself and record it with `done 1` | `"pnpm ship:precheck --no-run"` |
+| `project.final_verify.steps.e2e` | `""` | Step 2 command (full e2e) | `"npx playwright test"` |
+| `project.final_verify.steps.verify` | `""` | Step 5 command (gate, unit and DB tests on the freeze commit). It does not run when product code changed after the freeze or product files have uncommitted changes. The step is recorded when the command rewrites result files or indexes outside the product paths, and not when HEAD moved or product files changed while it ran | `"pnpm verify:all --skip=e2e,remote"` |
+| `project.final_verify.steps.docs` | `""` | Step 6 command (docs and version bump check). The step is not recorded when product code changed after the freeze | `"pnpm docs:check"` |
 
 Fields of each `quality.suites` entry:
 

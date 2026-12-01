@@ -1,6 +1,6 @@
 # 규칙 안내
 
-Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서는 규칙마다 무엇을 막는지, 왜 막는지, 걸렸을 때 어떻게 고치는지를 적었다.
+Lanekeeper 는 아래 규칙 54개를 훅과 명령으로 지킨다. 이 문서는 규칙마다 무엇을 막는지, 왜 막는지, 걸렸을 때 어떻게 고치는지를 적었다.
 
 훅의 판정은 세 가지다. 차단은 명령을 실행하지 않는다. 확인 요청은 사용자에게 진행 여부를 묻는다. 안내는 명령을 실행하고 다음에 할 일을 알려 준다.
 
@@ -54,19 +54,20 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 | 38 | 설계는 적대 검증 「높음 0건」 뒤에 구현 | `design-adversarial-review` | 품질과 문서 |
 | 39 | 출하 검증 전에 선행 검증 통과 | `ship-precheck` | 품질과 문서 |
 | 40 | 출하 전에 릴리스 관문(보안 점검 · 정적 분석) 통과 | `release-security-gate` | 품질과 문서 |
-| 41 | 번호는 먼저 예약 | `number-reservation` | 품질과 문서 |
-| 42 | 끝난 작업 폴더 정리 | `worktree-cleanup` | 품질과 문서 |
-| 43 | 소유자 결정은 문서로 | `owner-decisions-recorded` | 품질과 문서 |
-| 44 | 파일 종류별 문체 | `style-per-file` | 품질과 문서 |
-| 45 | 화면 구조 변경은 시안 먼저 | `mockup-first` | 품질과 문서 |
-| 46 | 끝난 작업은 아티팩트로 보고 | `report-artifact` | 품질과 문서 |
-| 47 | 코드 흐름은 코드 색인으로 확인 | `codegraph-first` | 품질과 문서 |
-| 48 | 색인 없는 경로는 다시 조회하지 않음 | `codegraph-index-first` | 품질과 문서 |
-| 49 | 텍스트 검색은 rg | `rg-search` | 품질과 문서 |
-| 50 | 임시방편 대신 근본 원인 수정 | `root-cause-fix` | 품질과 문서 |
-| 51 | 제품 화면에 이모지 금지 | `no-emoji-ui` | 품질과 문서 |
-| 52 | 색인 도구가 없으면 알리고 동의 후 설치 | `codegraph-install` | 품질과 문서 |
-| 53 | 화면 낱말은 용어 사전대로 | `glossary-terms` | 추가 예정 |
+| 41 | 출하 최종 검증은 정해진 순서로, 검증 중에는 다른 레인의 무거운 실행 금지 | `final-verify-order` | 품질과 문서 |
+| 42 | 번호는 먼저 예약 | `number-reservation` | 품질과 문서 |
+| 43 | 끝난 작업 폴더 정리 | `worktree-cleanup` | 품질과 문서 |
+| 44 | 소유자 결정은 문서로 | `owner-decisions-recorded` | 품질과 문서 |
+| 45 | 파일 종류별 문체 | `style-per-file` | 품질과 문서 |
+| 46 | 화면 구조 변경은 시안 먼저 | `mockup-first` | 품질과 문서 |
+| 47 | 끝난 작업은 아티팩트로 보고 | `report-artifact` | 품질과 문서 |
+| 48 | 코드 흐름은 코드 색인으로 확인 | `codegraph-first` | 품질과 문서 |
+| 49 | 색인 없는 경로는 다시 조회하지 않음 | `codegraph-index-first` | 품질과 문서 |
+| 50 | 텍스트 검색은 rg | `rg-search` | 품질과 문서 |
+| 51 | 임시방편 대신 근본 원인 수정 | `root-cause-fix` | 품질과 문서 |
+| 52 | 제품 화면에 이모지 금지 | `no-emoji-ui` | 품질과 문서 |
+| 53 | 색인 도구가 없으면 알리고 동의 후 설치 | `codegraph-install` | 품질과 문서 |
+| 54 | 화면 낱말은 용어 사전대로 | `glossary-terms` | 추가 예정 |
 
 ## git 과 브랜치
 
@@ -177,7 +178,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 
 ### 13. 판정할 수 없으면 차단 (`safety-fails-closed`)
 
-- 규칙: 안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).
+- 규칙: 안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅·최종 검증 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).
 - 왜: 판정하지 못한 명령을 통과시키면 안전 규칙이 가장 필요한 때에 동작하지 않는다.
 - 막혔을 때: `/lanekeeper:doctor` 로 오류가 난 파일과 키를 확인해 고친다. 고친 뒤 `lanekeeper-config validate` 로 다시 확인한다.
 - 메시지 코드: `safety.config.*`, `safety.internal`
@@ -416,7 +417,16 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 메시지 코드: `safety.release.*`
 - 어디서 지키나: `hooks/scripts/quality/ship-gate.mjs`, `hooks/scripts/safety/git-guard.mjs`, `hooks/scripts/safety/owner-dialog.mjs`, `bin/lanekeeper-test-report`
 
-### 41. 번호는 먼저 예약 (`number-reservation`)
+### 41. 출하 최종 검증은 정해진 순서로, 검증 중에는 다른 레인의 무거운 실행 금지 (`final-verify-order`)
+
+- 규칙: 출하 최종 검증은 `lanekeeper-final-verify start` 로 잠금을 만든 뒤 여섯 단계를 순서대로 진행한다: 1 점검 보고만 → 2 전체 e2e(결함 찾기) → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 다음 단계를 기록하지 않는다. 동결 뒤 제품 코드(`final_verify.product_paths`)가 바뀌면 `refreeze` 로 동결을 옮기고 5단계부터 다시 한다. 잠금이 있는 동안 허용 목록에 없는 레인은 전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지를 하지 않는다. 잠금을 바꾸는 명령(`freeze` · `refreeze` · `allow` · `end`)은 담당 세션만 쓰고, 잠금 파일은 손으로 고치지 않는다.
+- 왜: 단위 · DB 시험을 돌리는 동안 같은 시간에 돈 e2e 가 제품 결함을 찾았고, 그 수리가 시험 뒤에 머지됐다. 그래서 검증 결과가 출하 커밋과 맞지 않아 게이트 · 단위 · DB 시험을 다시 돌렸다. 또 다음 버전 레인이 격리 시험 스택을 멈추면서 최종 검증의 e2e 스택까지 꺼졌다. 결함을 찾는 일과 마지막 확인을 나누고 그 사이에 코드를 동결해야 무거운 검증을 한 번만 돌린다.
+- 막혔을 때: 막혔으면 `lanekeeper-final-verify status` 로 진행 상황을 보고, 검증이 끝날 때까지 가벼운 일만 한다. 이 레인이 검증을 맡아야 하면 담당 세션에 요청한다. 담당 세션만 `allow` 로 레인을 더할 수 있다. 잠금 파일이 깨졌다는 메시지가 나오면 담당 세션이 파일을 확인한 뒤 `end --force --reason <이유>` 로 지우고 다시 시작한다. 동결 뒤 제품 코드가 바뀌었다는 알림이 나오면 알림의 「다시 돌릴 범위」를 확인하고, `lanekeeper-final-verify refreeze --reason <이유>` 뒤 5단계와 6단계를 다시 한다.
+- 메시지 코드: `safety.final_verify.heavy`, `safety.final_verify.control`, `safety.final_verify.lock_write`, `safety.final_verify.broken`
+- 관련 설정: `project.final_verify.guard`
+- 어디서 지키나: `hooks/scripts/final-verify/guard.mjs`, `bin/lanekeeper-final-verify`
+
+### 42. 번호는 먼저 예약 (`number-reservation`)
 
 - 규칙: 번호가 붙는 파일(데이터베이스 변경 스크립트, 결정 기록 등)은 번호를 먼저 예약한 뒤 만든다.
 - 왜: 병렬 레인이 같은 번호를 쓰면 병합 때 충돌하고 번호를 다시 매겨야 한다.
@@ -424,14 +434,14 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `project.numbers`
 - 어디서 지키나: `bin/lanekeeper-number`, `lib/numbers.mjs`
 
-### 42. 끝난 작업 폴더 정리 (`worktree-cleanup`)
+### 43. 끝난 작업 폴더 정리 (`worktree-cleanup`)
 
 - 규칙: 끝난 레인의 작업 폴더(워크트리)는 대상 브랜치에 병합한 뒤 지운다. 지우기 전에 그 폴더에서 시작한 프로세스를 PID 로 먼저 종료한다.
 - 왜: 남은 작업 폴더의 프로세스가 계속 CPU 를 쓴다. 남은 폴더에서 작업이 이어지면 인계 기록도 두 갈래로 나뉜다.
 - 막혔을 때: `lanekeeper-reap` 으로 정리할 대상을 확인하고 `lanekeeper-worktree remove <레인>` 으로 지운다.
 - 어디서 지키나: `bin/lanekeeper-worktree`, `bin/lanekeeper-reap`, `skills/resume/SKILL.md`
 
-### 43. 소유자 결정은 문서로 (`owner-decisions-recorded`)
+### 44. 소유자 결정은 문서로 (`owner-decisions-recorded`)
 
 - 규칙: 소유자가 정한 사항은 결정 기록(`docs/decisions/`)으로 남긴다.
 - 왜: 대화로만 정한 사항은 다음 세션이 알 수 없어 같은 질문을 다시 하게 된다.
@@ -439,7 +449,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `project.paths.decisions`
 - 어디서 지키나: `skills/decide/SKILL.md`, `bin/lanekeeper-decide`
 
-### 44. 파일 종류별 문체 (`style-per-file`)
+### 45. 파일 종류별 문체 (`style-per-file`)
 
 - 규칙: 문서와 화면 문구는 파일 종류마다 정한 문체(`style.map`)로 쓴다. 보고서체 문서에는 작성 흔적, 과장·비유, 근거 없는 판단, 개발자 용어를 남기지 않고 마지막 점검 세 질문으로 확인한다.
 - 왜: 화면 문구와 보고서의 문체를 구분하지 않으면 같은 제품 안에서 문구의 인상이 제각각이 된다.
@@ -447,7 +457,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `project.style.map`
 - 어디서 지키나: `skills/writing-style/SKILL.md`, `bin/lanekeeper-style`, `templates/briefs/ko/docs.md`
 
-### 45. 화면 구조 변경은 시안 먼저 (`mockup-first`)
+### 46. 화면 구조 변경은 시안 먼저 (`mockup-first`)
 
 - 규칙: 화면 구조를 바꾸는 작업은 구현 전에 시안을 보여 주고 결정을 받는다.
 - 왜: 구현한 뒤에 구조가 반려되면 작업을 처음부터 다시 해야 한다.
@@ -456,7 +466,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `project.mockup`
 - 어디서 지키나: `hooks/scripts/mockup/mockup-first.mjs`, `bin/lanekeeper-decide`
 
-### 46. 끝난 작업은 아티팩트로 보고 (`report-artifact`)
+### 47. 끝난 작업은 아티팩트로 보고 (`report-artifact`)
 
 - 규칙: `/lanekeeper:report` 로 보고할 때는 결과를 아티팩트로 올린다. 시험 결과 엑셀을 쓰는 프로젝트는 최신 결과 파일도 확인한다.
 - 왜: 말로만 한 보고는 다른 곳에서 확인할 수 없고, 캡처나 수치 같은 근거도 남지 않는다.
@@ -465,7 +475,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `personal.report.artifact_check`
 - 어디서 지키나: `hooks/scripts/report/artifact-check.mjs`, `bin/lanekeeper-art`, `skills/report/SKILL.md`
 
-### 47. 코드 흐름은 코드 색인으로 확인 (`codegraph-first`)
+### 48. 코드 흐름은 코드 색인으로 확인 (`codegraph-first`)
 
 - 규칙: 흐름, 호출하는 곳, 변경 영향은 코드 색인(codegraph)으로 확인한다. 정확한 줄 번호와 문자열은 텍스트 검색으로 확인한다.
 - 왜: 호출하는 곳을 텍스트 검색으로 하나씩 따라가면 검색 횟수가 늘어난다. 색인에는 줄 번호와 일부 호출 관계가 없으므로 텍스트 검색은 막지 않는다.
@@ -473,7 +483,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `project.codegraph.nudge`
 - 어디서 지키나: `hooks/scripts/codegraph/nudge.mjs`, `hooks/scripts/codegraph/session-start.mjs`
 
-### 48. 색인 없는 경로는 다시 조회하지 않음 (`codegraph-index-first`)
+### 49. 색인 없는 경로는 다시 조회하지 않음 (`codegraph-index-first`)
 
 - 규칙: 색인이 없는 경로로 codegraph 를 다시 호출하지 않는다. 새 작업 폴더는 만들 때 색인 대기열에 넣는다.
 - 왜: 색인 도구 오류는 대부분 새로 만든 작업 폴더에 색인이 없어서 생겼다. 같은 경로로 다시 호출해도 비용만 늘었다.
@@ -482,7 +492,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `project.codegraph.auto_index`
 - 어디서 지키나: `hooks/scripts/codegraph/deadpath.mjs`, `hooks/scripts/codegraph/record.mjs`, `bin/lanekeeper-index`
 
-### 49. 텍스트 검색은 rg (`rg-search`)
+### 50. 텍스트 검색은 rg (`rg-search`)
 
 - 규칙: 재귀 텍스트 검색은 `grep -r` 대신 `rg` 로 한다. 한글 주석이 많은 소스는 `rg -a` 로 찾는다. 막지는 않고 안내만 한다.
 - 왜: `grep -r` 은 node_modules 와 빌드 결과까지 훑어 느리고 결과가 섞인다. 한글 소스는 grep 이 바이너리로 오인해 결과를 빠뜨린다.
@@ -490,7 +500,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `personal.search.rg_hint`
 - 어디서 지키나: `hooks/scripts/codegraph/nudge.mjs`, `lib/search.mjs`
 
-### 50. 임시방편 대신 근본 원인 수정 (`root-cause-fix`)
+### 51. 임시방편 대신 근본 원인 수정 (`root-cause-fix`)
 
 - 규칙: 임시방편이나 우회로 증상만 가리지 않고 근본 원인을 고친다. 지금 고칠 수 없으면 그 사실과 이유를 보고한다.
 - 왜: 우회로 막은 결함은 다른 조건에서 다시 나타나고, 그때는 원래 원인을 찾기가 더 어렵다.
@@ -498,7 +508,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `personal.session_rules.conduct`
 - 어디서 지키나: `hooks/scripts/rules/session-start.mjs`, `rules/conduct.ko.md`
 
-### 51. 제품 화면에 이모지 금지 (`no-emoji-ui`)
+### 52. 제품 화면에 이모지 금지 (`no-emoji-ui`)
 
 - 규칙: 제품 화면에는 이모지를 쓰지 않는다. 아이콘이 필요하면 아이콘 리소스(SVG 등)를 쓴다.
 - 왜: 이모지는 운영체제와 글꼴마다 모양과 크기가 달라 같은 화면이 기기마다 다르게 보인다.
@@ -506,7 +516,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 - 관련 설정: `personal.session_rules.conduct`
 - 어디서 지키나: `hooks/scripts/rules/session-start.mjs`, `rules/conduct.ko.md`
 
-### 52. 색인 도구가 없으면 알리고 동의 후 설치 (`codegraph-install`)
+### 53. 색인 도구가 없으면 알리고 동의 후 설치 (`codegraph-install`)
 
 - 규칙: codegraph 가 설치되어 있지 않으면 에이전트가 직접 설치하지 않는다. 사용자에게 설치 명령을 한 번 알리고, 사용자가 동의하면 설치·초기화한다. 워크트리에서 질의할 때는 `projectPath` 에 그 워크트리 경로를 넘긴다.
 - 왜: 색인 없이 텍스트 검색만으로 호출 흐름을 따라가면 검색 횟수가 크게 늘어난다. `projectPath` 를 빼면 워크트리 질의에서 빈 결과가 나온다.
@@ -518,7 +528,7 @@ Lanekeeper 는 아래 규칙 53개를 훅과 명령으로 지킨다. 이 문서�
 
 카탈로그에 있지만 아직 지키는 장치가 없는 규칙이다.
 
-### 53. 화면 낱말은 용어 사전대로 (`glossary-terms`)
+### 54. 화면 낱말은 용어 사전대로 (`glossary-terms`)
 
 - 규칙: 화면 문구의 낱말은 프로젝트 용어 사전을 따른다.
 - 왜: 같은 개념을 화면마다 다른 말로 부르면 사용자가 헷갈린다.
