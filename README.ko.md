@@ -116,7 +116,7 @@ mv .git/wb .git/lanekeeper     # 저장소마다, 레인 상태
 | PreToolUse (Agent, Task) | `dispatch/dispatch-guard` | 서브에이전트 호출의 모델, 레인 수, 지시서를 확인한다 |
 | PreToolUse (Agent, Task, Skill) | `quality/ship-gate` | 출하 검증을 시작하기 전에, 현재 커밋에서 필요한 품질 결과가 통과했는지 확인한다 |
 | PreToolUse (Bash) | `slots/slot-guard` | 무거운 명령을 `lanekeeper-slot` 안에서 실행하라고 알린다 |
-| PreToolUse (Bash, Agent, Task) | `final-verify/guard` | 출하 최종 검증 잠금이 있을 때만 동작한다. 허용되지 않은 레인의 무거운 실행과 시험 스택 기동 · 정지를 막고, 동결 커밋 뒤 제품 코드 변경과 잠금을 적지 않은 지시서를 알린다. 잠금 파일이 있으면 `.lanekeeper/config.json` 이 없는 저장소에서도 동작한다 |
+| PreToolUse (Bash, Agent, Task, Write, Edit, MultiEdit, NotebookEdit) | `final-verify/guard` | 출하 최종 검증 잠금이 있을 때만 동작한다. 허용되지 않은 레인의 무거운 실행과 시험 스택 기동 · 정지를 막는다. 잠금을 바꾸는 명령과 잠금 파일 쓰기는 담당 세션이 아니면 막는다. 그리고 동결 커밋 뒤 제품 코드 변경과 잠금을 적지 않은 지시서를 알린다. 잠금 파일이 있으면 `.lanekeeper/config.json` 이 없는 저장소에서도 동작한다 |
 | PreToolUse (Write, Edit, MultiEdit) | `mockup/mockup-first` | `project.mockup.decision_required` 가 켜져 있으면, 화면 구조를 바꾸기 전에 확정된 시안을 요구한다 |
 | PreToolUse (Write, Edit, MultiEdit) | `codestd/warn` | `project.code_standards.warn_hook` 이 켜져 있으면, 새로 쓰는 코드에 빈 catch·`.catch(() => 값)`·`console`, 주석의 이력 표식, 머리 주석 없는 새 파일, `readability.max_params` 를 넘는 함수, `readability.max_props` 를 넘는 화면 컴포넌트가 있을 때 경고를 더한다. 막지는 않는다 |
 | PreToolUse (Bash, Grep) | `codegraph/nudge` | 재귀 `grep` 대신 `rg` 를 쓰라고 알린다 |

@@ -83,6 +83,8 @@
     "product_paths": [],
     "server_paths": [],
     "stack_patterns": [],
+    "heavy_patterns": [],
+    "run_timeout_minutes": 0,
     "rerun": { "unit": "", "server": "" },
     "steps": { "precheck": "", "e2e": "", "verify": "", "docs": "" }
   },

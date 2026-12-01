@@ -6,7 +6,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { makeEnv, git, bin, runScript } from './l3-fixture.mjs'
 import * as FV from '../lib/final-verify.mjs'
-import { evaluate } from '../hooks/scripts/final-verify/guard.mjs'
+import * as guardModule from '../hooks/scripts/final-verify/guard.mjs'
+
+const { evaluate } = guardModule
 
 const PROJECT = {
   final_verify: {
@@ -229,4 +231,250 @@ test('lanekeeper-style brief: the final_verify line appears only while the lock 
 
 test('lockPath honours LANEKEEPER_FINAL_VERIFY_LOCK', () => {
   assert.equal(FV.lockPath('/nowhere', { [FV.LOCK_ENV]: '/tmp/x/lock.json' }), '/tmp/x/lock.json')
+})
+
+// ---- caller checks on the lock commands (owner or allowed folder) ----------
+
+test('cli: allow, refreeze, done, freeze and end are refused from another folder or lane', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start', '--allow-lane', 'verify-2')
+  const from = (args, env = fx.env) => bin('lanekeeper-final-verify', [...args, '--project', fx.repo], env, fx.other)
+  const intruder = { ...fx.env, LANEKEEPER_LANE: 'intruder' }
+  for (const args of [['allow', 'intruder'], ['allow', fx.other], ['done', '1'], ['end', '--force', '--reason', 'x']]) {
+    assert.notEqual(from(args).status, 0, args.join(' '))
+    assert.notEqual(from(args, intruder).status, 0, `intruder ${args.join(' ')}`)
+  }
+  const r = from(['allow', 'intruder'], intruder)
+  assert.match(r.stderr, /ask the owner session/)
+  assert.doesNotMatch(r.stderr, /add it with|allow <lane>/)
+  for (const n of ['1', '2', '3']) fx.fv('done', n)
+  assert.notEqual(from(['freeze']).status, 0)
+  fx.fv('freeze')
+  assert.notEqual(from(['refreeze', '--reason', 'x'], intruder).status, 0)
+  // an allowed lane records steps but does not change the lock
+  const member = { ...fx.env, LANEKEEPER_LANE: 'verify-2' }
+  assert.equal(from(['done', '5'], member).status, 0)
+  assert.notEqual(from(['allow', 'other-lane'], member).status, 0)
+  assert.notEqual(from(['end', '--force', '--reason', 'x'], member).status, 0)
+  const lock = FV.readLock(fx.lockFile())
+  assert.deepEqual([lock.allow_lanes, lock.refreezes.length], [['verify-2'], 0])
+  assert.equal(fx.fv('end', '--force', '--reason', 'done').status, 0, 'the owner folder ends it')
+})
+
+test('guard: lock commands and writes to the lock file from another folder are blocked', (t) => {
+  const fx = setup({ final_verify: { ...PROJECT.final_verify, guard: 'warn' } })
+  t.after(fx.cleanup)
+  fx.fv('start')
+  const file = fx.lockFile()
+  const deny = (cmd, cwd = fx.other) => fx.bash(`cd ${cwd} && ${cmd}`)?.verdicts.find((v) => v.level === 'deny')
+  for (const sub of ['allow intruder', 'end --force --reason x', 'refreeze --reason x', 'done 5', 'freeze', 'run 1']) {
+    assert.equal(deny(`lanekeeper-final-verify ${sub}`)?.code, 'final_verify.control', sub)
+  }
+  for (const cmd of [`rm ${file}`, `echo "{}" > ${file}`, `mv ${file} /tmp/x`, `node -e "require('fs').writeFileSync('${file}','{}')"`, `rm ${path.dirname(file)}/final-verify-warned.json`]) {
+    assert.equal(deny(cmd)?.code, 'final_verify.lock_write', cmd)
+  }
+  assert.equal(deny(`cat ${file}`), undefined, 'reading is fine')
+  assert.equal(deny('lanekeeper-final-verify status'), undefined)
+  assert.equal(deny(`echo "{}" > ${file}`, fx.repo), undefined, 'the owner folder may')
+  const edit = (cwd) => evaluate({ tool_name: 'Write', tool_input: { file_path: file, content: '{}' }, cwd }, fx.env, { projectRoot: fx.repo })
+  assert.equal(edit(fx.other).verdicts[0].code, 'final_verify.lock_write')
+  assert.equal(edit(fx.repo), null)
+  assert.equal(evaluate({ tool_name: 'Edit', tool_input: { file_path: path.join(fx.repo, 'a.txt') }, cwd: fx.other }, fx.env, { projectRoot: fx.repo }), null)
+})
+
+test('messages: a blocked lane is told to ask the owner, not how to allow itself', () => {
+  for (const lang of ['ko', 'en']) {
+    const m = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'locales', `${lang}.json`), 'utf8'))
+    for (const key of ['fv.err.not_allowed', 'fv.err.not_owner', 'safety.final_verify.heavy.fix', 'safety.final_verify.control.fix', 'safety.final_verify.lock_write.fix']) {
+      assert.doesNotMatch(m[key], /final-verify allow/, `${lang} ${key}`)
+      assert.match(m[key], /owner/, `${lang} ${key}`)
+    }
+  }
+})
+
+// ---- product code without product_paths -------------------------------------
+
+test('cli: without product_paths start warns, and docs and version commits still let step 6 record', (t) => {
+  const fx = setup({})
+  t.after(fx.cleanup)
+  const r = fx.fv('start')
+  assert.equal(r.status, 0)
+  assert.match(r.stderr, /product_paths is empty/)
+  for (const n of ['1', '2', '3']) assert.equal(fx.fv('done', n).status, 0)
+  assert.equal(fx.fv('freeze').status, 0)
+  assert.equal(fx.fv('done', '5').status, 0)
+  fx.commit('docs/CHANGELOG.md', 'v\n')
+  fx.commit('VERSION', '1.19.0\n')
+  fx.commit('README.md', 'r\n')
+  fx.commit('CHANGELOG.md', 'c\n')
+  assert.equal(fx.bash('git status'), null, 'no drift note for docs and version files')
+  assert.equal(fx.fv('done', '6').status, 0)
+})
+
+test('cli: without product_paths other files still count as product code', (t) => {
+  const fx = setup({})
+  t.after(fx.cleanup)
+  fx.fv('start')
+  for (const n of ['1', '2', '3', '4', '5']) fx.fv('done', n)
+  fx.commit('src/x.js', 'x\n')
+  assert.match(fx.fv('done', '6').stderr, /src\/x\.js/)
+})
+
+test('cli: a change of .lanekeeper/config.json after the freeze counts as drift', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  for (const n of ['1', '2', '3', '4']) fx.fv('done', n)
+  fx.commit('.lanekeeper/config.json', JSON.stringify({ final_verify: { ...PROJECT.final_verify, steps: { verify: 'true' } } }))
+  assert.match(fx.fv('run', '5').stderr, /\.lanekeeper\/config\.json/)
+  assert.ok(fx.bash('git status').verdicts.find((v) => v.code === 'drift'))
+})
+
+test('cli: a product file renamed out of the product paths still counts', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  for (const n of ['1', '2', '3', '4']) fx.fv('done', n)
+  fs.mkdirSync(path.join(fx.repo, 'lib'))
+  git(fx.repo, 'mv', 'apps/server/src/a.ts', 'lib/a.ts')
+  git(fx.repo, 'commit', '-q', '-m', 'move')
+  assert.match(fx.fv('done', '5').stderr, /apps\/server\/src\/a\.ts/)
+})
+
+// ---- a lock file that cannot be read ----------------------------------------
+
+test('guard and cli: a broken lock or one with missing fields still counts as a lock', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  const file = fx.lockFile()
+  for (const body of ['{broken', JSON.stringify({ version: 2, steps: {} }), JSON.stringify({ version: 1, steps: {} })]) {
+    fs.writeFileSync(file, body)
+    assert.equal(FV.readLockState(file).state, 'broken')
+    assert.equal(fx.bash('pnpm -r test').verdicts[0].code, 'final_verify.broken', 'the owner folder too')
+    const hook = runScript('hooks/scripts/final-verify/guard.mjs', { tool_name: 'Bash', tool_input: { command: 'pnpm -r test' }, cwd: fx.repo }, fx.env)
+    assert.equal(hook.out.hookSpecificOutput.permissionDecision, 'deny', body)
+    assert.equal(fx.bash('lanekeeper-final-verify end --force --reason broken'), null, 'end passes the hook')
+    assert.notEqual(fx.fv('start').status, 0)
+    assert.equal(fs.readFileSync(file, 'utf8'), body, 'start does not overwrite it')
+    assert.notEqual(fx.fv('done', '1').status, 0)
+  }
+  assert.notEqual(fx.fv('end').status, 0, 'end needs --force and a reason')
+  assert.equal(fx.fv('end', '--force', '--reason', 'broken file').status, 0)
+  assert.equal(fs.existsSync(file), false)
+})
+
+test('guard: an internal error while a lock file exists blocks the call', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  const { failClosed } = guardModule
+  const input = { tool_name: 'Bash', tool_input: { command: 'pnpm -r test' }, cwd: fx.repo }
+  assert.equal(failClosed(input, fx.env).hookSpecificOutput.permissionDecision, 'deny')
+  assert.equal(failClosed({ ...input, tool_input: { command: 'lanekeeper-final-verify status' } }, fx.env), null)
+  assert.equal(failClosed({ tool_name: 'Agent', tool_input: {}, cwd: fx.repo }, fx.env), null)
+})
+
+// ---- the hook does not write the lock ----------------------------------------
+
+test('guard: the drift note is kept beside the lock and the lock is not rewritten', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  for (const n of ['1', '2', '3', '4']) fx.fv('done', n)
+  fx.commit('apps/server/src/b.ts', 'b\n')
+  const before = fs.readFileSync(fx.lockFile(), 'utf8')
+  assert.ok(fx.bash('git status').verdicts.find((v) => v.code === 'drift'))
+  assert.equal(fs.readFileSync(fx.lockFile(), 'utf8'), before)
+  assert.ok(fs.existsSync(FV.warnedPath(fx.lockFile())))
+  assert.equal(fx.bash('git status'), null, 'same tip: no second note')
+  assert.equal(fx.fv('refreeze', '--reason', 'fix').status, 0)
+  fx.commit('apps/server/src/c.ts', 'c\n')
+  assert.ok(fx.bash('git status').verdicts.find((v) => v.code === 'drift'), 'a new freeze gets its own note')
+})
+
+// ---- subagents and nested worktrees -----------------------------------------
+
+test('guard: a subagent without a lane is judged by its lane, not by the owner folder', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start', '--allow-lane', 'verify-2')
+  const env = { ...fx.env, LANEKEEPER_LANE: 'main' }
+  const run = (agent) => evaluate({ tool_name: 'Bash', tool_input: { command: 'pnpm -r test' }, cwd: fx.repo, agent_id: agent }, env, { projectRoot: fx.repo })
+  assert.equal(run('zz').verdicts[0].level, 'deny', 'not in lanes.json: the session lane does not count')
+  const sd = path.dirname(fx.lockFile())
+  fs.writeFileSync(path.join(sd, 'dispatch.json'), JSON.stringify({ pending: [], active: { ag2: { lane: 'verify-2' }, ag3: { lane: 'next-skin' } } }))
+  assert.equal(run('ag2'), null, 'the dispatch named an allowed lane')
+  assert.equal(run('ag3').verdicts[0].level, 'deny')
+  assert.equal(run(undefined), null, 'the session itself')
+})
+
+test('guard: a worktree nested inside the owner checkout is not the owner folder', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  git(fx.repo, 'worktree', 'add', '-q', '-b', 'next', 'wt-next')
+  const r = evaluate({ tool_name: 'Bash', tool_input: { command: 'pnpm -r test' }, cwd: path.join(fx.repo, 'wt-next') }, fx.env, { projectRoot: fx.repo })
+  assert.equal(r.verdicts[0].level, 'deny')
+  assert.equal(fx.bash('cd apps && pnpm -r test'), null, 'a subfolder of the owner checkout is fine')
+})
+
+// ---- heavy commands -------------------------------------------------------------
+
+test('guard: npx -y, direct node runners, a command in a variable and project heavy_patterns are heavy', (t) => {
+  const fx = setup({ final_verify: { ...PROJECT.final_verify, heavy_patterns: ['^pnpm( \\S+)* (test:pg|verify:all|gate)\\b', '^(pkill|killall)\\b'] } })
+  t.after(fx.cleanup)
+  fx.fv('start')
+  const deny = (cmd) => fx.bash(`cd ${fx.other} && ${cmd}`)?.verdicts.find((v) => v.level === 'deny')
+  for (const cmd of ['npx -y vitest run', 'node node_modules/vitest/vitest.mjs run', 'npx --yes playwright test', 'X="pnpm -r test"; $X', 'pnpm test:pg', 'pnpm verify:all', 'pkill -f vite']) {
+    assert.ok(deny(cmd), cmd)
+  }
+  assert.equal(deny('npx -y vitest run src/a.test.ts'), undefined, 'a single file still runs')
+})
+
+// ---- small checks of the CLI ------------------------------------------------------
+
+test('cli: freeze --commit must name a commit and the tree must be clean; allow <word> is a lane', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  fx.fv('start')
+  for (const n of ['1', '2', '3']) fx.fv('done', n)
+  assert.equal(fx.fv('freeze', '--commit', 'nonsense').status, 2)
+  fs.writeFileSync(path.join(fx.repo, 'apps', 'server', 'src', 'a.ts'), 'dirty\n')
+  assert.match(fx.fv('freeze', '--commit', 'HEAD').stderr, /uncommitted/)
+  git(fx.repo, 'checkout', '--', '.')
+  assert.equal(fx.fv('freeze', '--commit', 'HEAD').status, 0)
+  assert.equal(FV.readLock(fx.lockFile()).freeze.commit, FV.headCommit(fx.repo), 'recorded as the full commit id')
+  fs.mkdirSync(path.join(fx.repo, 'docs'))
+  fx.fv('allow', 'docs')
+  fx.fv('allow', './docs')
+  const lock = FV.readLock(fx.lockFile())
+  assert.ok(lock.allow_lanes.includes('docs'))
+  assert.ok(lock.allow_paths.includes(fs.realpathSync(path.join(fx.repo, 'docs'))))
+})
+
+test('cli: run records the HEAD it started on and refuses when the command moved HEAD', (t) => {
+  const fx = setup({ final_verify: { ...PROJECT.final_verify, steps: { ...PROJECT.final_verify.steps, precheck: 'git -c user.name=t -c user.email=t@e commit -q --allow-empty -m moved' } } })
+  t.after(fx.cleanup)
+  fx.fv('start')
+  const r = fx.fv('run', '1')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /HEAD moved/)
+  assert.equal(FV.isDone(FV.readLock(fx.lockFile()), 1), false)
+})
+
+test('freezeDrift: a lock without a branch is judged only in an allowed worktree', (t) => {
+  const fx = setup()
+  t.after(fx.cleanup)
+  git(fx.repo, 'worktree', 'add', '-q', '-b', 'side', path.join(fx.base, 'side'))
+  const side = path.join(fx.base, 'side')
+  fs.writeFileSync(path.join(side, 'apps', 'server', 'src', 'z.ts'), 'z\n')
+  git(side, 'add', '.')
+  git(side, 'commit', '-q', '-m', 'side')
+  const l = lock({ branch: '', allow_paths: [fx.repo] })
+  FV.markDone(l, 4, { commit: FV.headCommit(fx.repo) })
+  const s = FV.finalVerifySettings({ project: PROJECT })
+  assert.equal(FV.freezeDrift(side, l, s), null)
+  assert.equal(FV.freezeDrift(fx.repo, l, s), null, 'no change in the allowed worktree')
 })

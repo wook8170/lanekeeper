@@ -419,10 +419,10 @@ Lanekeeper 는 아래 규칙 54개를 훅과 명령으로 지킨다. 이 문서�
 
 ### 41. 출하 최종 검증은 정해진 순서로, 검증 중에는 다른 레인의 무거운 실행 금지 (`final-verify-order`)
 
-- 규칙: 출하 최종 검증은 `lanekeeper-final-verify start` 로 잠금을 만든 뒤 여섯 단계를 순서대로 진행한다: 1 점검 보고만 → 2 전체 e2e(결함 찾기) → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 다음 단계를 기록하지 않는다. 동결 뒤 제품 코드(`final_verify.product_paths`)가 바뀌면 `refreeze` 로 동결을 옮기고 5단계부터 다시 한다. 잠금이 있는 동안 허용 목록에 없는 레인은 전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지를 하지 않는다.
+- 규칙: 출하 최종 검증은 `lanekeeper-final-verify start` 로 잠금을 만든 뒤 여섯 단계를 순서대로 진행한다: 1 점검 보고만 → 2 전체 e2e(결함 찾기) → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 다음 단계를 기록하지 않는다. 동결 뒤 제품 코드(`final_verify.product_paths`)가 바뀌면 `refreeze` 로 동결을 옮기고 5단계부터 다시 한다. 잠금이 있는 동안 허용 목록에 없는 레인은 전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지를 하지 않는다. 잠금을 바꾸는 명령(`freeze` · `refreeze` · `allow` · `end`)은 담당 세션만 쓰고, 잠금 파일은 손으로 고치지 않는다.
 - 왜: 단위 · DB 시험을 돌리는 동안 같은 시간에 돈 e2e 가 제품 결함을 찾았고, 그 수리가 시험 뒤에 머지됐다. 그래서 검증 결과가 출하 커밋과 맞지 않아 게이트 · 단위 · DB 시험을 다시 돌렸다. 또 다음 버전 레인이 격리 시험 스택을 멈추면서 최종 검증의 e2e 스택까지 꺼졌다. 결함을 찾는 일과 마지막 확인을 나누고 그 사이에 코드를 동결해야 무거운 검증을 한 번만 돌린다.
-- 막혔을 때: 막혔으면 `lanekeeper-final-verify status` 로 진행 상황을 보고, 검증이 끝날 때까지 가벼운 일만 한다. 이 레인이 검증을 맡아야 하면 담당 세션이 `lanekeeper-final-verify allow <레인>` 으로 더한다. 동결 뒤 제품 코드가 바뀌었다는 알림이 나오면 알림의 「다시 돌릴 범위」를 확인하고, `lanekeeper-final-verify refreeze --reason <이유>` 뒤 5단계와 6단계를 다시 한다.
-- 메시지 코드: `safety.final_verify.heavy`
+- 막혔을 때: 막혔으면 `lanekeeper-final-verify status` 로 진행 상황을 보고, 검증이 끝날 때까지 가벼운 일만 한다. 이 레인이 검증을 맡아야 하면 담당 세션에 요청한다. 담당 세션만 `allow` 로 레인을 더할 수 있다. 잠금 파일이 깨졌다는 메시지가 나오면 담당 세션이 파일을 확인한 뒤 `end --force --reason <이유>` 로 지우고 다시 시작한다. 동결 뒤 제품 코드가 바뀌었다는 알림이 나오면 알림의 「다시 돌릴 범위」를 확인하고, `lanekeeper-final-verify refreeze --reason <이유>` 뒤 5단계와 6단계를 다시 한다.
+- 메시지 코드: `safety.final_verify.heavy`, `safety.final_verify.control`, `safety.final_verify.lock_write`, `safety.final_verify.broken`
 - 관련 설정: `project.final_verify.guard`
 - 어디서 지키나: `hooks/scripts/final-verify/guard.mjs`, `bin/lanekeeper-final-verify`
 

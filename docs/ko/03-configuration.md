@@ -217,9 +217,11 @@ lanekeeper-config validate
 | `project.release.security_stamp` | `"lanekeeper-security-pass"` | 관문 `security` 의 통과 표식 파일 이름(`<git 공용 폴더>/lanekeeper/<이름>.json`). 다른 관문은 `lanekeeper-release-<이름>-pass.json` 을 쓴다 | 기본값 유지 |
 | `project.release.tag_patterns` | `["v*"]` | 릴리스 태그로 보는 태그 이름. 이 태그를 push 하면 태그 커밋에서 필수 관문을 확인한다 | `["v*","studio-v*"]` |
 | `project.final_verify.guard` | `"deny"` | 출하 최종 검증 잠금(`lanekeeper-final-verify start`)이 있는 동안, 허용 목록에 없는 레인의 무거운 실행(전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지)을 어떻게 다룰지. `deny` 막음, `warn` 알림만, `off` 끔 | `"warn"` |
-| `project.final_verify.product_paths` | `[]` | 제품 코드로 보는 경로. 동결 커밋 뒤 이 경로가 바뀌면 다시 돌릴 범위를 알리고 5단계를 막는다. 비어 있으면 모든 파일을 제품 코드로 본다 | `["apps/","packages/"]` |
+| `project.final_verify.product_paths` | `[]` | 제품 코드로 보는 경로. 동결 커밋 뒤 이 경로가 바뀌면 다시 돌릴 범위를 알리고 5단계를 막는다. 비어 있으면 `start` 가 경고하고, 문서 · 버전 파일(`docs/` · `*.md` · `CHANGELOG*` · `VERSION`)을 뺀 모든 파일을 제품 코드로 본다. `.lanekeeper/config.json` 변경은 이 값과 상관없이 늘 제품 코드 변경으로 센다 | `["apps/","packages/"]` |
 | `project.final_verify.server_paths` | `[]` | 서버 코드 경로. 동결 뒤 이 경로가 바뀌면 다시 돌릴 범위에 `rerun.server` 를 더한다 | `["apps/server/"]` |
 | `project.final_verify.stack_patterns` | `[]` | 시험 스택 기동 · 정지로 보는 명령의 정규식(대소문자 무시). 기본 묶음 `stack`(`docker compose up/down` 등)에 더해진다 | `["\\be2e/harness/cli\\.ts (start\|stop)\\b"]` |
+| `project.final_verify.heavy_patterns` | `[]` | 잠금 중에만 무거운 실행으로 보는 프로젝트 명령의 정규식(대소문자 무시). 실행 슬롯 판정에는 더하지 않는다 | `["^pnpm( \\S+)* (test:pg\|verify:all)\\b"]` |
+| `project.final_verify.run_timeout_minutes` | `0` | `run` 이 실행하는 단계 명령의 시간 제한(분). 0 이면 제한하지 않는다. 시간을 넘기면 명령을 멈추고 완료로 기록하지 않는다 | `240` |
 | `project.final_verify.rerun.unit` | `""` | 동결 뒤 바뀐 패키지마다 다시 돌릴 단위 시험 명령. `{package}` 자리에 패키지 폴더(제품 경로 + 다음 폴더)가 들어간다 | `"pnpm --filter ./{package} test"` |
 | `project.final_verify.rerun.server` | `""` | 서버 코드가 바뀌었을 때 다시 돌릴 DB 통합 시험 명령 | `"pnpm test:pg"` |
 | `project.final_verify.steps.precheck` | `""` | 1단계 명령(점검 보고만). `lanekeeper-final-verify run 1` 이 실행한다. 비어 있으면 직접 실행한 뒤 `done 1` 로 기록한다 | `"pnpm ship:precheck --no-run"` |
