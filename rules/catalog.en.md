@@ -138,7 +138,7 @@ Agents do not write protected paths, Lanekeeper state files or Lanekeeper settin
 
 ### Blocked when the check cannot decide (`safety-fails-closed`)
 
-When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard or the ship gate hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
+When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard, the ship gate hook or the final verification hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
 
 - Why: Letting an unchecked command through switches the safety rules off exactly when they are needed.
 - Enforced in: `hooks/scripts/safety/pretool.mjs`, `hooks/scripts/safety/context.mjs`, `hooks/hooks.json`

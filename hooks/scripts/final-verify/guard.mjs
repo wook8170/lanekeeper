@@ -3,7 +3,9 @@
 // the lock file of lanekeeper-final-verify exists. Bash: a heavy run (test suite, build, install, e2e, browser,
 // test stack start or stop) from a lane that is not allowed is blocked (project.final_verify.guard); the
 // commands that change the lock (run, done from a lane that is not allowed; freeze, refreeze, allow, end from
-// anyone but the owner) and writes to the lock file are always blocked. Product-code changes after the freeze
+// anyone but the owner) and writes to the lock file are always blocked. Those two are judged by the session
+// folder (input.cwd), not by a `cd` inside the command; a lock command is found by the program's base name
+// (also as the script of node or npx) and the first word that is not an option. Product-code changes after the freeze
 // commit add a note with what to run again. Agent|Task: a brief that does not mention the lock gets a note.
 // A subagent is judged by its lane only (lanes.json or dispatch.json), never by its folder. A lock file that
 // cannot be read still counts as a lock that allows nobody, and an internal error then blocks the call.
@@ -25,8 +27,6 @@ import { READ_ONLY } from '../safety/paths.mjs'
 import { deny, formatReasons } from '../safety/common.mjs'
 
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'eval'])
-const CONTROL_RE = /^lanekeeper-final-verify (run|done|freeze|refreeze|allow|end)\b/i
-const BROKEN_END_RE = /^lanekeeper-final-verify end\b/i
 const EDIT_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']
 const TOOLS = ['Bash', 'Agent', 'Task', ...EDIT_TOOLS]
 // A lock file that cannot be read names no owner and no allowed lane or folder.
@@ -53,21 +53,36 @@ function writesLock(c, file, home) {
   return Boolean(c.name) && !READ_ONLY.has(c.name) && (c.words || []).some((w) => FV.namesLockFile(w.text, file))
 }
 
+/** The words of a simple command with the program first; for lanekeeper-slot the command it wraps. */
+function programWords(c, line) {
+  if (c.name !== WRAPPER) return [{ text: c.name, dynamic: c.dynamicName }, ...c.args]
+  return line.split(/\s+/).filter(Boolean).map((text) => ({ text, dynamic: text.includes('$') }))
+}
+
+/** The mode a lock command needs: run and done 'member', the rest 'owner'; a verb known only at run time 'owner'. */
+function controlMode(verb) {
+  if (verb === '?') return 'owner'
+  return verb && Object.hasOwn(FV.CONTROL, verb) ? FV.CONTROL[verb] : null
+}
+
 /**
- * Simple commands of a command line the guard judges: [{ text, cwd, cwdKnown, mode, code }].
+ * Simple commands of a command line the guard judges: [{ text, cwd, cwdKnown, mode, code, verb }].
  * mode 'member' needs an allowed lane or folder, 'owner' the owner. A command whose name is only
- * known at run time ($X) counts as heavy.
+ * known at run time ($X) counts as heavy. Lock commands and lock file writes are judged at
+ * sessionCwd when it is given (a `cd` in the command does not make anyone the owner).
  */
-export function heavyCommands(cmds, rules, { file = null, home = '' } = {}) {
+export function heavyCommands(cmds, rules, { file = null, home = '', sessionCwd = null } = {}) {
   const out = []
   for (const c of cmds) {
     if (SHELLS.has(c.name)) continue
     const line = c.name === WRAPPER ? wrappedText(c) : commandText(c)
     const at = { text: line, cwd: c.cwd, cwdKnown: c.cwdKnown }
-    const control = CONTROL_RE.exec(line)
-    if (control) out.push({ ...at, mode: FV.CONTROL[control[1].toLowerCase()], code: 'final_verify.control' })
+    const lockAt = sessionCwd ? { text: line, cwd: sessionCwd, cwdKnown: true } : at
+    const verb = FV.controlVerb(programWords(c, line))
+    const mode = controlMode(verb)
+    if (mode) out.push({ ...lockAt, mode, verb, code: 'final_verify.control' })
     else if (c.dynamicName || rules.some((re) => re.test(line))) out.push({ ...at, mode: 'member', code: 'final_verify.heavy' })
-    if (file && writesLock(c, file, home)) out.push({ ...at, mode: 'owner', code: 'final_verify.lock_write' })
+    if (file && writesLock(c, file, home)) out.push({ ...lockAt, mode: 'owner', code: 'final_verify.lock_write' })
   }
   return out
 }
@@ -84,9 +99,9 @@ export function callerOf(input, sd, env) {
   return { lane: bound || dispatched || null, subagent: true }
 }
 
-/** May this caller run this command? A subagent without a lane never may. */
+/** May this caller run this command? A subagent without a lane never may; a broken lock is ended by the session only. */
 function permitted(c, who, h) {
-  if (c.broken) return h.code === 'final_verify.control' && BROKEN_END_RE.test(h.text)
+  if (c.broken) return h.code === 'final_verify.control' && h.verb === 'end' && !who.subagent
   if (who.subagent && !who.lane) return false
   const at = { lane: who.lane, cwd: h.cwd, cwdKnown: h.cwdKnown, cwdTop: who.lane ? null : FV.gitTop(h.cwd) }
   return h.mode === 'owner' ? FV.isOwner(c.lock, at) : FV.isAllowed(c.lock, at)
@@ -114,7 +129,8 @@ function judgeBash(input, env, c) {
   const who = callerOf(input, stateDir(c.root), env)
   const home = env.HOME || os.homedir()
   const cmds = parse(String(input.tool_input?.command || ''), { cwd: c.cwd, home })
-  const blocked = heavyCommands(cmds, finalVerifyRules(c.resolved.config, c.s), { file: c.file, home }).find((h) => !permitted(c, who, h))
+  const found = heavyCommands(cmds, finalVerifyRules(c.resolved.config, c.s), { file: c.file, home, sessionCwd: c.cwd })
+  const blocked = found.find((h) => !permitted(c, who, h))
   return blocked ? verdict(c, who, blocked) : null
 }
 

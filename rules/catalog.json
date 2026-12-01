@@ -559,8 +559,8 @@
         "en": "Blocked when the check cannot decide"
       },
       "rule": {
-        "ko": "안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).",
-        "en": "When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard or the ship gate hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`)."
+        "ko": "안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅·최종 검증 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).",
+        "en": "When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard, the ship gate hook or the final verification hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`)."
       },
       "why": {
         "ko": "판정하지 못한 명령을 통과시키면 안전 규칙이 가장 필요한 때에 동작하지 않는다.",

@@ -178,7 +178,7 @@ Blocks deletions that cannot be undone and commands that cannot be judged. Risky
 
 ### 13. Blocked when the check cannot decide (`safety-fails-closed`)
 
-- Rule: When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard or the ship gate hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
+- Rule: When a safety check cannot decide, or a settings file has an error, the call is blocked. When the safety hook, the dispatch guard, the ship gate hook or the final verification hook itself fails to run or times out, Claude Code blocks the call (`onFailure: block`).
 - Why: Letting an unchecked command through switches the safety rules off exactly when they are needed.
 - If blocked: Run `/lanekeeper:doctor` to find the file and key with the error and fix it. Then check again with `lanekeeper-config validate`.
 - Message codes: `safety.config.*`, `safety.internal`

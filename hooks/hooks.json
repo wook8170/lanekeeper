@@ -50,7 +50,8 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scripts/final-verify/guard.mjs",
-            "timeout": 20
+            "timeout": 20,
+            "onFailure": "block"
           }
         ]
       },

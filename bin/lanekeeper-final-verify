@@ -7,7 +7,7 @@
 //   lanekeeper-final-verify next          the next step and its command
 //   lanekeeper-final-verify run <step>    run the step's command (project.final_verify.steps) and mark it done on exit 0
 //   lanekeeper-final-verify done <step> [--note N]   mark a step done by hand (steps before it must be done)
-//   lanekeeper-final-verify freeze [--commit C]      step 4: record the freeze commit (default HEAD, clean tree)
+//   lanekeeper-final-verify freeze [--commit C]      step 4: record the freeze commit (default HEAD, no uncommitted product files)
 //   lanekeeper-final-verify refreeze --reason R      move the freeze to HEAD after a product-code change; steps 5 and 6 reset
 //   lanekeeper-final-verify allow <lane|./folder>    allow one more lane id or worktree folder (a folder has a /)
 //   lanekeeper-final-verify end [--force --reason R] remove the lock (step 6 must be done unless --force)
@@ -15,7 +15,8 @@
 // Steps: 1 precheck (report only) · 2 full e2e · 3 repair · 4 freeze · 5 gate, unit and DB tests · 6 docs and version.
 // run and done need an allowed lane or folder; freeze, refreeze, allow and end need the owner lane or an
 // allowed folder without a lane. While the lock exists the hook final-verify/guard blocks heavy runs and
-// these commands from other lanes. A lock file that cannot be read stays a lock: only end --force removes it.
+// these commands from other lanes. A subagent's shell (AI_AGENT) never changes the lock. A lock file that
+// cannot be read stays a lock: only end --force removes it.
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -58,25 +59,34 @@ function needStep(lock, n) {
   return FV.stepOf(n)
 }
 
+// Uncommitted changes to product files make the verified code unclear; results and indexes may stay uncommitted.
+function checkNoDirtyProduct() {
+  const files = FV.dirtyProductFiles(root, S)
+  if (files === null || files.length) fail('fv.err.dirty', { files: (files || []).slice(0, 5).join(', ') || '-' })
+}
+
 // Step 5 runs on the freeze commit; step 6 may change docs only.
 function checkAfterFreeze(lock, step) {
   if (step.n < 5) return
   const head = FV.headCommit(root)
   const files = FV.productChanges(root, lock.freeze.commit, head, S)
   if (files === null || files.length) fail('fv.err.drift', { freeze: short(lock.freeze.commit), head: short(head), files: (files || []).slice(0, 5).join(', ') || '-' })
-  if (step.n === 5 && !FV.treeClean(root)) fail('fv.err.dirty')
+  if (step.n === 5) checkNoDirtyProduct()
 }
 
 // run and done: an allowed lane or folder. freeze, refreeze, allow and end: the owner.
+// A subagent's shell (AI_AGENT) never changes the lock and needs a lane for run and done: its folder alone does not count.
 function checkCaller(lock, mode = FV.CONTROL[cmd]) {
   const lane = process.env.LANEKEEPER_LANE || null
+  if (FV.isSubagentEnv() && (mode === 'owner' || !lane)) fail('fv.err.subagent', { cmd: `lanekeeper-final-verify ${cmd}` })
   const who = { lane, cwd: process.cwd(), cwdTop: FV.gitTop(process.cwd()) }
   const owner = mode === 'owner'
   if (owner ? FV.isOwner(lock, who) : FV.isAllowed(lock, who)) return
   fail(owner ? 'fv.err.not_owner' : 'fv.err.not_allowed', { lane: lane || '-', owner: lock.owner_lane, cmd: `lanekeeper-final-verify ${cmd}` })
 }
 
-// Step commands: run on the HEAD they started on, with the time limit of the settings.
+// Step commands: run on the HEAD they started on, with the time limit of the settings. Step 5 must
+// leave product files as they were; it may rewrite result files and indexes.
 function runStep(step, command) {
   const before = FV.headCommit(root)
   print(t('fv.running', { step: step.n, command }))
@@ -85,7 +95,11 @@ function runStep(step, command) {
   if (r.error?.code === 'ETIMEDOUT') fail('fv.err.timeout', { step: step.n, minutes: S.timeoutMinutes })
   if (r.status !== 0) fail('fv.err.failed', { step: step.n, code: r.status ?? 1 })
   const after = FV.headCommit(root)
-  if (after !== before || (step.n === 5 && !FV.treeClean(root))) fail('fv.err.moved', { step: step.n, from: short(before), to: short(after) })
+  if (after !== before) fail('fv.err.moved', { step: step.n, from: short(before), to: short(after) })
+  if (step.n === 5) {
+    const files = FV.dirtyProductFiles(root, S)
+    if (files === null || files.length) fail('fv.err.product_changed', { step: step.n, files: (files || []).slice(0, 5).join(', ') || '-' })
+  }
   return before
 }
 
@@ -157,7 +171,7 @@ const COMMANDS = {
     needStep(lock, 4)
     const commit = args.commit === undefined ? FV.headCommit(root) : FV.commitOf(root, args.commit)
     if (!commit) fail('fv.err.bad_commit', { commit: String(args.commit) }, 2)
-    if (!FV.treeClean(root)) fail('fv.err.dirty')
+    checkNoDirtyProduct()
     FV.writeLock(file, FV.markDone(lock, 4, { commit, note: typeof args.note === 'string' ? args.note : '' }))
     print(t('fv.frozen', { commit: short(commit) }))
   },
@@ -166,7 +180,7 @@ const COMMANDS = {
     checkCaller(lock)
     if (!lock.freeze) fail('fv.err.not_frozen')
     if (typeof args.reason !== 'string' || !args.reason.trim()) fail('fv.err.reason', {}, 2)
-    if (!FV.treeClean(root)) fail('fv.err.dirty')
+    checkNoDirtyProduct()
     const commit = FV.headCommit(root)
     FV.writeLock(file, FV.refreeze(lock, commit, { reason: args.reason }))
     print(t('fv.refrozen', { from: short(lock.refreezes.at(-1)?.from), commit: short(commit) }))
@@ -202,6 +216,7 @@ const COMMANDS = {
 
 // A lock file that cannot be read names no owner, so only an explicit forced end with a reason removes it.
 function endBroken(forced) {
+  if (FV.isSubagentEnv()) fail('fv.err.subagent', { cmd: 'lanekeeper-final-verify end' })
   if (!forced) fail('fv.err.broken', { file })
   fs.unlinkSync(file)
   fs.rmSync(FV.warnedPath(file), { force: true })

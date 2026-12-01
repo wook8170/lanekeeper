@@ -178,7 +178,7 @@ Lanekeeper 는 아래 규칙 54개를 훅과 명령으로 지킨다. 이 문서�
 
 ### 13. 판정할 수 없으면 차단 (`safety-fails-closed`)
 
-- 규칙: 안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).
+- 규칙: 안전 검사가 판정하지 못하거나 설정 파일에 오류가 있으면 실행을 막는다. 안전 훅·디스패치 가드·출하 관문 훅·최종 검증 훅 자체가 실행되지 않거나 시간이 초과되면 Claude Code 가 그 호출을 막는다(`onFailure: block`).
 - 왜: 판정하지 못한 명령을 통과시키면 안전 규칙이 가장 필요한 때에 동작하지 않는다.
 - 막혔을 때: `/lanekeeper:doctor` 로 오류가 난 파일과 키를 확인해 고친다. 고친 뒤 `lanekeeper-config validate` 로 다시 확인한다.
 - 메시지 코드: `safety.config.*`, `safety.internal`
