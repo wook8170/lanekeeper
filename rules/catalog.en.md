@@ -334,7 +334,7 @@ Every required gate listed in `release.gates` (for example a security check, Son
 - Enforced in: `hooks/scripts/quality/ship-gate.mjs`, `hooks/scripts/safety/git-guard.mjs`, `hooks/scripts/safety/owner-dialog.mjs`, `bin/lanekeeper-test-report`
 - If blocked: In a working folder that has the commit to ship checked out, run the command the message names (`lanekeeper-test-report gates-pass --name <gate>`). `lanekeeper-test-report gates-pass` without a name runs only the gates that have not passed yet. If one fails, fix what it reports and run it again. If a command is empty, fill that gate's `command` in `release.gates` of `.lanekeeper/config.json`.
 
-### Ship final verification in a fixed order, no heavy runs from other lanes meanwhile (`final-verify-order`)
+### Ship final verification in a fixed order (`final-verify-order`)
 
 A ship final verification starts with a lock from `lanekeeper-final-verify start` and then runs six steps in order: 1 precheck report only, 2 full e2e to find defects, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is not recorded before the steps ahead of it are done. When product code (`final_verify.product_paths`) changes after the freeze, `refreeze` moves the freeze and step 5 runs again. While the lock exists, a lane that is not on the allowed list runs no full test suite, build, install, e2e or browser, and does not start or stop test stacks.
 

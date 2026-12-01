@@ -1490,7 +1490,7 @@
       "group": "quality",
       "title": {
         "ko": "출하 최종 검증은 정해진 순서로, 검증 중에는 다른 레인의 무거운 실행 금지",
-        "en": "Ship final verification in a fixed order, no heavy runs from other lanes meanwhile"
+        "en": "Ship final verification in a fixed order"
       },
       "rule": {
         "ko": "출하 최종 검증은 `lanekeeper-final-verify start` 로 잠금을 만든 뒤 여섯 단계를 순서대로 진행한다: 1 점검 보고만 → 2 전체 e2e(결함 찾기) → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 다음 단계를 기록하지 않는다. 동결 뒤 제품 코드(`final_verify.product_paths`)가 바뀌면 `refreeze` 로 동결을 옮기고 5단계부터 다시 한다. 잠금이 있는 동안 허용 목록에 없는 레인은 전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지를 하지 않는다.",
