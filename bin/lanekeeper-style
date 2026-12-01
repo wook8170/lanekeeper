@@ -13,7 +13,10 @@
 //                                           {{docs_search}} gets the docs search line when
 //                                           project.docs_search.search is set, or its line is dropped;
 //                                           {{code_search}} gets "codegraph first for code, the index
-//                                           first for documents" unless project.codegraph.nudge is off
+//                                           first for documents" unless project.codegraph.nudge is off;
+//                                           {{final_verify}} gets the "final verification running"
+//                                           line while lanekeeper-final-verify holds the lock, or its
+//                                           line is dropped
 //
 // Common options: --project <dir>, --lang ko|en
 import fs from 'node:fs'
@@ -29,6 +32,7 @@ const S = await imp('style.mjs')
 const CS = await imp('code-standards.mjs')
 const RD = await imp('readability.mjs')
 const DS = await imp('docs-search.mjs')
+const FV = await imp('final-verify.mjs')
 
 const argv = process.argv.slice(2)
 const vars = {}
@@ -39,7 +43,7 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 const args = parseOptions(argv, ['json'])
-const { resolved } = load(args)
+const { root, resolved } = load(args)
 const lang = args.lang === 'ko' || args.lang === 'en' ? args.lang : resolved.effective.language
 const t = translator(lang)
 const map = getPath(resolved.config, 'project.style.map') || []
@@ -73,6 +77,7 @@ if (cmd === 'of') {
   if (!('readability' in vars)) text = CS.applyToBrief(text, RD.briefText(resolved.config, t), 'readability')
   if (!('code_search' in vars)) text = CS.applyToBrief(text, DS.codeSearchLine(resolved.config, t), 'code_search')
   if (!('docs_search' in vars)) text = CS.applyToBrief(text, DS.briefLine(resolved.config, t), 'docs_search')
+  if (!('final_verify' in vars)) text = CS.applyToBrief(text, FV.briefLine(FV.readLock(FV.lockPath(root)), t), 'final_verify')
   process.stdout.write(S.fillTemplate(text, all))
 } else {
   print('usage: lanekeeper-style of|rules|text|brief …')

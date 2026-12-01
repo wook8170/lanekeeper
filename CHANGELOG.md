@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+### Added
+- 출하 최종 검증 잠금 `lanekeeper-final-verify`(도구 26개). `start` 가 `<git 공용 폴더>/lanekeeper/final-verify.json` 잠금을 만들고 `end` 가 지운다. 잠금에는 이름 · 담당 레인 · 브랜치 · 시작 시각 · 허용 레인 · 허용 폴더 · 동결 커밋 · 단계 기록이 들어간다. 환경 변수 `LANEKEEPER_FINAL_VERIFY_LOCK` 로 위치를 바꿀 수 있다
+- 출하 순서 여섯 단계: 1 점검 보고만 → 2 전체 e2e → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 `run` · `done` 이 거부한다. 단계 명령은 `project.final_verify.steps` 에 적고, `run <단계>` 가 실행해 통과하면 기록한다. 5단계는 동결 뒤 제품 코드가 바뀌었거나 트리가 깨끗하지 않으면 실행하지 않는다. 6단계는 동결 뒤 제품 코드 변경이 있으면 기록하지 않는다. `refreeze --reason` 은 동결을 옮기고 5 · 6단계를 되돌린다. 끝낸 검증은 `final-verify-history.jsonl` 에 남는다
+- 훅 `final-verify/guard`(PreToolUse, Bash · Agent · Task). 잠금이 있을 때만 동작한다. 허용되지 않은 레인의 무거운 실행을 막는다(`project.final_verify.guard`, 기본 `deny`). 무거운 실행은 실행 슬롯 묶음, 새 묶음 `stack`, `project.final_verify.stack_patterns` 로 판정한다. 레인은 서브에이전트의 lanes.json 항목이나 `LANEKEEPER_LANE` 으로 정하고, 레인이 없으면 명령의 작업 폴더로 판정한다. 동결 커밋 뒤 통합 브랜치에 제품 코드(`product_paths`) 변경이 들어오면, 새 커밋마다 한 번 바뀐 파일과 다시 돌릴 범위(`rerun.unit` · `rerun.server`)를 알린다. 잠금을 적지 않은 지시서로 디스패치하면 넣을 줄을 알린다. 잠금을 만드는 일이 사용 동의라서 `.lanekeeper/config.json` 이 없는 저장소에서도 잠금이 있으면 동작한다(`LANEKEEPER_ACTIVE=0` 이면 끔)
+- 지시서 템플릿 14개의 「금지」 절에 `{{final_verify}}` 줄을 더했다. 잠금이 있으면 `lanekeeper-style brief` 가 「최종 검증 중」 줄로 채우고, 없으면 줄을 뺀다
+- 규칙 `final-verify-order`(규칙 54개), 기본 패턴 묶음 `stack`(`docker compose up/down` 등), 설정 예 `examples/acme-config.json` 의 `final_verify`, 시험 `tests/final-verify.test.mjs`
+- `/lanekeeper:ship-verify` 에 「Final verification order」 절을 더했다
+
 ## [0.2.7] - 2026-11-23
 
 ### Added

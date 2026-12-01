@@ -20,6 +20,7 @@ Fix {{defect}}. Work in order: reproduce, confirm the cause, fix, regression tes
 - {{docs_search}}
 
 ## Do not
+- {{final_verify}}
 - Clean up or refactor code unrelated to the cause. Hide the symptom (swallowing errors, loosening test expectations).
 - Using the owner's or production servers and databases. Use the test database and the lane ports only.
 - Killing processes on protected ports or killing processes by name pattern. Kill only PIDs you started.

@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+// lanekeeper-final-verify — ship final verification: lock, six steps in order, code freeze.
+//
+//   lanekeeper-final-verify start [--label L] [--lane L] [--allow-lane a,b] [--allow-path d,e] [--branch B]
+//                                         create the lock (one per repository); the starting worktree is allowed
+//   lanekeeper-final-verify status [--json]  steps, freeze commit, product-code changes after it and what to run again
+//   lanekeeper-final-verify next          the next step and its command
+//   lanekeeper-final-verify run <step>    run the step's command (project.final_verify.steps) and mark it done on exit 0
+//   lanekeeper-final-verify done <step> [--note N]   mark a step done by hand (steps before it must be done)
+//   lanekeeper-final-verify freeze [--commit C]      step 4: record the freeze commit (default HEAD, clean tree)
+//   lanekeeper-final-verify refreeze --reason R      move the freeze to HEAD after a product-code change; steps 5 and 6 reset
+//   lanekeeper-final-verify allow <lane|path>        allow one more lane id or worktree folder
+//   lanekeeper-final-verify end [--force --reason R] remove the lock (step 6 must be done unless --force)
+//   lanekeeper-final-verify path          print the lock file path
+// Steps: 1 precheck (report only) · 2 full e2e · 3 repair · 4 freeze · 5 gate, unit and DB tests · 6 docs and version.
+// While the lock exists the hook final-verify/guard blocks heavy runs from other lanes.
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
+
+const libDir = path.join(path.dirname(fs.realpathSync(process.argv[1])), '..', 'lib')
+const imp = (f) => import(pathToFileURL(path.join(libDir, f)).href)
+const { load, parseOptions } = await imp('cli.mjs')
+const { translator } = await imp('i18n.mjs')
+const FV = await imp('final-verify.mjs')
+
+const args = parseOptions(process.argv.slice(2), ['json', 'force'])
+const { root, resolved } = load(args)
+const t = translator(resolved.effective.language)
+const S = FV.finalVerifySettings(resolved.config)
+const file = FV.lockPath(root)
+const print = (s = '') => process.stdout.write(`${s}\n`)
+const fail = (key, vars = {}, code = 1) => {
+  process.stderr.write(`[lanekeeper] ${t(key, vars)}\n`)
+  process.exit(code)
+}
+const csv = (v) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter(Boolean) : [])
+const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p))
+const short = (c) => (c ? c.slice(0, 9) : '-')
+const [cmd, arg] = args._
+
+function needLock() {
+  if (!file) fail('fv.err.no_state')
+  const lock = FV.readLock(file)
+  if (!lock) fail('fv.err.no_lock')
+  return lock
+}
+
+function needStep(lock, n) {
+  const b = FV.blockedStep(lock, n)
+  if (b?.code === 'unknown') fail('fv.err.unknown_step', { step: n }, 2)
+  if (b?.code === 'done') fail('fv.err.already_done', { step: n })
+  if (b?.code === 'order') fail('fv.err.order', { step: n, missing: b.missing, name: t(`fv.step.${FV.stepOf(b.missing).id}`) })
+  return FV.stepOf(n)
+}
+
+// Step 5 runs on the freeze commit; step 6 may change docs only.
+function checkAfterFreeze(lock, step) {
+  if (step.n < 5) return
+  const head = FV.headCommit(root)
+  const files = FV.productChanges(root, lock.freeze.commit, head, S.productPaths)
+  if (files === null || files.length) fail('fv.err.drift', { freeze: short(lock.freeze.commit), head: short(head), files: (files || []).slice(0, 5).join(', ') || '-' })
+  if (step.n === 5 && !FV.treeClean(root)) fail('fv.err.dirty')
+}
+
+function checkCaller(lock) {
+  const lane = process.env.LANEKEEPER_LANE || null
+  if (!FV.isAllowed(lock, { lane, cwd: process.cwd() })) fail('fv.err.not_allowed', { lane: lane || '-', owner: lock.owner_lane })
+}
+
+const COMMANDS = {
+  start() {
+    if (!file) fail('fv.err.no_state')
+    const cur = FV.readLock(file)
+    if (cur) fail('fv.err.locked', { owner: cur.owner_lane, label: cur.label || '-', started: cur.started })
+    const allowPaths = csv(args['allow-path']).map(real)
+    const lock = FV.newLock({
+      label: typeof args.label === 'string' ? args.label : '',
+      ownerLane: typeof args.lane === 'string' ? args.lane : process.env.LANEKEEPER_LANE || 'main',
+      branch: typeof args.branch === 'string' ? args.branch : FV.currentBranch(root),
+      allowLanes: csv(args['allow-lane']),
+      allowPaths: [real(root), ...allowPaths],
+    })
+    FV.writeLock(file, lock)
+    FV.appendHistory(file, { event: 'start', at: lock.started, label: lock.label, owner: lock.owner_lane, branch: lock.branch })
+    print(t('fv.started', { file, owner: lock.owner_lane, branch: lock.branch || '-' }))
+    COMMANDS.next()
+  },
+  status() {
+    const lock = needLock()
+    const drift = FV.freezeDrift(root, lock, S)
+    if (args.json) return print(JSON.stringify({ file, lock, drift }, null, 2))
+    print(t('fv.status.head', { label: lock.label || '-', owner: lock.owner_lane, branch: lock.branch || '-', started: lock.started }))
+    print(t('fv.status.allow', { lanes: [lock.owner_lane, ...lock.allow_lanes].join(', '), paths: lock.allow_paths.join(', ') }))
+    for (const s of FV.STEPS) {
+      const rec = lock.steps[String(s.n)]
+      print(`  ${rec ? '[x]' : '[ ]'} ${s.n} ${t(`fv.step.${s.id}`)}${rec ? `  ${rec.done_at}  ${short(rec.commit)}${rec.note ? `  ${rec.note}` : ''}` : ''}`)
+    }
+    print(t('fv.status.freeze', { freeze: short(lock.freeze?.commit) }))
+    if (drift) print(t('fv.status.drift', { tip: short(drift.tip), files: (drift.files || []).slice(0, 8).join(', ') || t('fv.history_rewritten'), rerun: drift.scope.commands.join(' ; ') || '-' }))
+  },
+  next() {
+    const lock = needLock()
+    const step = FV.nextStep(lock)
+    if (!step) return print(t('fv.next.all_done'))
+    const command = step.command ? S.steps[step.command] : ''
+    print(t('fv.next.step', { step: step.n, name: t(`fv.step.${step.id}`), how: command ? `lanekeeper-final-verify run ${step.n}  (${command})` : t(`fv.next.how.${step.id}`) }))
+  },
+  run() {
+    const lock = needLock()
+    checkCaller(lock)
+    const step = needStep(lock, arg)
+    const command = step.command ? S.steps[step.command] : ''
+    if (!command) fail('fv.err.no_command', { step: step.n, key: `project.final_verify.steps.${step.command || step.id}` })
+    checkAfterFreeze(lock, step)
+    print(t('fv.running', { step: step.n, command }))
+    const r = spawnSync('sh', ['-c', command], { cwd: root, stdio: 'inherit' })
+    if (r.status !== 0) fail('fv.err.failed', { step: step.n, code: r.status ?? 1 })
+    FV.writeLock(file, FV.markDone(FV.readLock(file), step.n, { commit: FV.headCommit(root), note: command }))
+    print(t('fv.done', { step: step.n, name: t(`fv.step.${step.id}`) }))
+  },
+  done() {
+    const lock = needLock()
+    const step = needStep(lock, arg)
+    if (step.n === 4) return COMMANDS.freeze()
+    checkAfterFreeze(lock, step)
+    FV.writeLock(file, FV.markDone(lock, step.n, { commit: FV.headCommit(root), note: typeof args.note === 'string' ? args.note : '' }))
+    print(t('fv.done', { step: step.n, name: t(`fv.step.${step.id}`) }))
+  },
+  freeze() {
+    const lock = needLock()
+    needStep(lock, 4)
+    const commit = typeof args.commit === 'string' ? args.commit : FV.headCommit(root)
+    if (typeof args.commit !== 'string' && !FV.treeClean(root)) fail('fv.err.dirty')
+    FV.writeLock(file, FV.markDone(lock, 4, { commit, note: typeof args.note === 'string' ? args.note : '' }))
+    print(t('fv.frozen', { commit: short(commit) }))
+  },
+  refreeze() {
+    const lock = needLock()
+    if (!lock.freeze) fail('fv.err.not_frozen')
+    if (typeof args.reason !== 'string' || !args.reason.trim()) fail('fv.err.reason', {}, 2)
+    if (!FV.treeClean(root)) fail('fv.err.dirty')
+    const commit = FV.headCommit(root)
+    FV.writeLock(file, FV.refreeze(lock, commit, { reason: args.reason }))
+    print(t('fv.refrozen', { from: short(lock.refreezes.at(-1)?.from), commit: short(commit) }))
+  },
+  allow() {
+    const lock = needLock()
+    if (!arg) fail('fv.err.usage', { usage: 'lanekeeper-final-verify allow <lane|path>' }, 2)
+    const isPath = arg.includes('/') || fs.existsSync(arg)
+    if (isPath) lock.allow_paths = [...new Set([...lock.allow_paths, real(arg)])]
+    else lock.allow_lanes = [...new Set([...lock.allow_lanes, arg])]
+    FV.writeLock(file, lock)
+    print(t('fv.allowed', { what: isPath ? real(arg) : arg }))
+  },
+  end() {
+    const lock = needLock()
+    const finished = FV.isDone(lock, 6)
+    if (!finished && !(args.force && typeof args.reason === 'string' && args.reason.trim())) fail('fv.err.unfinished', { next: FV.nextStep(lock)?.n })
+    fs.unlinkSync(file)
+    FV.appendHistory(file, { event: 'end', at: new Date().toISOString(), label: lock.label, finished, reason: finished ? '' : args.reason, freeze: lock.freeze?.commit || null, steps: lock.steps, refreezes: lock.refreezes })
+    print(t('fv.ended', { label: lock.label || '-' }))
+  },
+  path() {
+    if (!file) fail('fv.err.no_state')
+    print(file)
+  },
+}
+
+if (!COMMANDS[cmd]) fail('fv.err.usage', { usage: 'lanekeeper-final-verify start|status|next|run|done|freeze|refreeze|allow|end|path' }, 2)
+COMMANDS[cmd]()

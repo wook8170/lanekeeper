@@ -334,6 +334,14 @@ Every required gate listed in `release.gates` (for example a security check, Son
 - Enforced in: `hooks/scripts/quality/ship-gate.mjs`, `hooks/scripts/safety/git-guard.mjs`, `hooks/scripts/safety/owner-dialog.mjs`, `bin/lanekeeper-test-report`
 - If blocked: In a working folder that has the commit to ship checked out, run the command the message names (`lanekeeper-test-report gates-pass --name <gate>`). `lanekeeper-test-report gates-pass` without a name runs only the gates that have not passed yet. If one fails, fix what it reports and run it again. If a command is empty, fill that gate's `command` in `release.gates` of `.lanekeeper/config.json`.
 
+### Ship final verification in a fixed order, no heavy runs from other lanes meanwhile (`final-verify-order`)
+
+A ship final verification starts with a lock from `lanekeeper-final-verify start` and then runs six steps in order: 1 precheck report only, 2 full e2e to find defects, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is not recorded before the steps ahead of it are done. When product code (`final_verify.product_paths`) changes after the freeze, `refreeze` moves the freeze and step 5 runs again. While the lock exists, a lane that is not on the allowed list runs no full test suite, build, install, e2e or browser, and does not start or stop test stacks.
+
+- Why: While the unit and DB tests ran, an e2e run at the same time found product defects, and their fixes were merged after the tests. The results then no longer matched the commit to ship, so the gate, unit and DB tests ran again. A next-version lane also stopped its isolated test stack and took the final e2e stack down with it. Separating the defect hunt from the last check, with a code freeze between them, lets the heavy checks run once.
+- Enforced in: `hooks/scripts/final-verify/guard.mjs`, `bin/lanekeeper-final-verify`, setting `project.final_verify.guard`
+- If blocked: When blocked, check the progress with `lanekeeper-final-verify status` and do only light work until the verification ends. If this lane must take part, the owner session adds it with `lanekeeper-final-verify allow <lane>`. When a note says product code changed after the freeze, check what it says to run again, then `lanekeeper-final-verify refreeze --reason <why>` and run steps 5 and 6 again.
+
 ### Reserve numbers first (`number-reservation`)
 
 Numbered files (database migration scripts, decision records and so on) get their number reserved before they are created.

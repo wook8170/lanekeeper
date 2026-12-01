@@ -78,6 +78,14 @@
     "security_stamp": "lanekeeper-security-pass",
     "tag_patterns": ["v*"]
   },
+  "final_verify": {
+    "guard": "deny",
+    "product_paths": [],
+    "server_paths": [],
+    "stack_patterns": [],
+    "rerun": { "unit": "", "server": "" },
+    "steps": { "precheck": "", "e2e": "", "verify": "", "docs": "" }
+  },
   "docs_sync": {
     "base": "main",
     "release_tag": "v*",

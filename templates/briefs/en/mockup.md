@@ -16,6 +16,7 @@ Make a mockup of the structural change to {{screen}}. Show the current screen an
 - Comparison axes: {{compare_axes}}
 
 ## Do not
+- {{final_verify}}
 - Change product source. Do not implement before an alternative is chosen.
 - Decorative emoji, colored stripes on card tops, thick left bars.
 - Using the owner's or production servers and databases. Use the test database and the lane ports only.

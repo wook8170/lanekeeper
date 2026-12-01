@@ -1486,6 +1486,44 @@
       }
     },
     {
+      "id": "final-verify-order",
+      "group": "quality",
+      "title": {
+        "ko": "출하 최종 검증은 정해진 순서로, 검증 중에는 다른 레인의 무거운 실행 금지",
+        "en": "Ship final verification in a fixed order, no heavy runs from other lanes meanwhile"
+      },
+      "rule": {
+        "ko": "출하 최종 검증은 `lanekeeper-final-verify start` 로 잠금을 만든 뒤 여섯 단계를 순서대로 진행한다: 1 점검 보고만 → 2 전체 e2e(결함 찾기) → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림. 앞 단계가 끝나지 않으면 다음 단계를 기록하지 않는다. 동결 뒤 제품 코드(`final_verify.product_paths`)가 바뀌면 `refreeze` 로 동결을 옮기고 5단계부터 다시 한다. 잠금이 있는 동안 허용 목록에 없는 레인은 전체 시험 · 빌드 · 설치 · e2e · 브라우저 · 시험 스택 기동과 정지를 하지 않는다.",
+        "en": "A ship final verification starts with a lock from `lanekeeper-final-verify start` and then runs six steps in order: 1 precheck report only, 2 full e2e to find defects, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is not recorded before the steps ahead of it are done. When product code (`final_verify.product_paths`) changes after the freeze, `refreeze` moves the freeze and step 5 runs again. While the lock exists, a lane that is not on the allowed list runs no full test suite, build, install, e2e or browser, and does not start or stop test stacks."
+      },
+      "why": {
+        "ko": "단위 · DB 시험을 돌리는 동안 같은 시간에 돈 e2e 가 제품 결함을 찾았고, 그 수리가 시험 뒤에 머지됐다. 그래서 검증 결과가 출하 커밋과 맞지 않아 게이트 · 단위 · DB 시험을 다시 돌렸다. 또 다음 버전 레인이 격리 시험 스택을 멈추면서 최종 검증의 e2e 스택까지 꺼졌다. 결함을 찾는 일과 마지막 확인을 나누고 그 사이에 코드를 동결해야 무거운 검증을 한 번만 돌린다.",
+        "en": "While the unit and DB tests ran, an e2e run at the same time found product defects, and their fixes were merged after the tests. The results then no longer matched the commit to ship, so the gate, unit and DB tests ran again. A next-version lane also stopped its isolated test stack and took the final e2e stack down with it. Separating the defect hunt from the last check, with a code freeze between them, lets the heavy checks run once."
+      },
+      "enforced": [
+        {
+          "kind": "hook",
+          "path": "hooks/scripts/final-verify/guard.mjs",
+          "codes": [
+            "safety.final_verify.heavy"
+          ]
+        },
+        {
+          "kind": "tool",
+          "path": "bin/lanekeeper-final-verify",
+          "codes": []
+        },
+        {
+          "kind": "config",
+          "key": "project.final_verify.guard"
+        }
+      ],
+      "recover": {
+        "ko": "막혔으면 `lanekeeper-final-verify status` 로 진행 상황을 보고, 검증이 끝날 때까지 가벼운 일만 한다. 이 레인이 검증을 맡아야 하면 담당 세션이 `lanekeeper-final-verify allow <레인>` 으로 더한다. 동결 뒤 제품 코드가 바뀌었다는 알림이 나오면 알림의 「다시 돌릴 범위」를 확인하고, `lanekeeper-final-verify refreeze --reason <이유>` 뒤 5단계와 6단계를 다시 한다.",
+        "en": "When blocked, check the progress with `lanekeeper-final-verify status` and do only light work until the verification ends. If this lane must take part, the owner session adds it with `lanekeeper-final-verify allow <lane>`. When a note says product code changed after the freeze, check what it says to run again, then `lanekeeper-final-verify refreeze --reason <why>` and run steps 5 and 6 again."
+      }
+    },
+    {
       "id": "number-reservation",
       "group": "quality",
       "title": {

@@ -7,6 +7,20 @@ description: Ship verification with a precheck gate. First every required verifi
 
 The ship gate hook blocks the readiness verification (the skills in `quality.ship.skills`, the agents in `quality.ship.agents`) until `lanekeeper-quality precheck` passes. This skill is the way through it.
 
+## Final verification order
+
+When the project sets `project.final_verify` (or the owner asks for a final verification), run the ship in this order with `lanekeeper-final-verify`, and do not hunt defects and run the last check at the same time:
+
+1. `lanekeeper-final-verify start --label <version> [--allow-lane <lane>]` in the worktree that runs the verification. Other lanes now cannot run heavy commands or start or stop test stacks.
+2. Step 1 `run 1`: the precheck report only (required results and the staleness rule), no test run.
+3. Step 2 `run 2`: the full e2e, to find defects.
+4. Step 3: fix the defects in lanes and merge them, then `done 3`.
+5. Step 4 `freeze`: stop product code changes and record the freeze commit in the handoff.
+6. Step 5 `run 5`: gate, unit and DB tests once, on the freeze commit, when no other heavy run is going and the load is low. The steps below ("Steps") run here.
+7. Step 6: docs and version bump only, then `done 6`, then `end`.
+
+A note that product code changed after the freeze means the step 5 results no longer cover the commit. Tell the user why and how long the rerun takes, run `refreeze --reason <why>`, and run steps 5 and 6 again with the scope the note names.
+
 ## Steps
 
 1. Commit everything. The precheck needs a clean tree (result files may stay uncommitted).

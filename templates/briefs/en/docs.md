@@ -17,6 +17,7 @@
 - Keep documents that state the same facts (user docs, developer docs, backlog) in step.
 
 ## Do not
+- {{final_verify}}
 - Change product code. Leave the working process, tool names or self-assessment in the documents.
 - Unsupported judgments (efficient, optimal, stable) and hype words.
 - Using the owner's or production servers and databases. Use the test database and the lane ports only.

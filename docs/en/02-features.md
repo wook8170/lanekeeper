@@ -145,6 +145,23 @@ lanekeeper-slot reap --orphans
 lanekeeper-slot reap --orphans --kill
 ```
 
+**Ship final verification lock.** `lanekeeper-final-verify` fixes the order of the last check before a ship. When the e2e run that hunts defects and the last check (gate, unit and DB tests) run at the same time, fixes merged in between make the check results stale and they run again. So the steps are recorded only in this order: 1 precheck report only, 2 full e2e, 3 repair, 4 code freeze, 5 gate, unit and DB tests once on the freeze commit, 6 docs and version bump. A step is refused while an earlier one is not done. The command of each step goes in `project.final_verify.steps`.
+
+```
+lanekeeper-final-verify start --label 1.18 --allow-lane verify-e2e
+lanekeeper-final-verify run 1
+lanekeeper-final-verify run 2
+lanekeeper-final-verify done 3
+lanekeeper-final-verify freeze
+lanekeeper-final-verify run 5
+lanekeeper-final-verify done 6
+lanekeeper-final-verify end
+```
+
+The lock file is `<git common dir>/lanekeeper/final-verify.json`, so every worktree of the repository sees the same lock. While it exists, the hook `final-verify/guard` blocks a lane that is not allowed from running full tests, builds, installs, e2e or browsers, and from starting or stopping test stacks. Allowed are the worktree folder that created the lock, the owner lane and lanes added with `--allow-lane` or `allow`. Test stack commands are matched by the built-in group (`docker compose up/down` and so on) plus `project.final_verify.stack_patterns`. While the lock exists, `lanekeeper-style brief` puts a "final verification running" line in the "Do not" section of a brief. A dispatch whose brief lacks that line gets a note with the line to add. Creating the lock is the opt-in, so this hook also runs in a repository without `.lanekeeper/config.json` while the lock exists (`project.final_verify` then takes its defaults). `LANEKEEPER_ACTIVE=0` turns it off.
+
+When product code (`project.final_verify.product_paths`) reaches the integration branch after the freeze, the next Bash call gets one note with the changed files and what to run again: the unit tests of the changed packages (`rerun.unit`), plus the DB tests (`rerun.server`) when server code changed. Step 5 does not run in that state. `lanekeeper-final-verify refreeze --reason <why>` moves the freeze, and steps 5 and 6 run again. Finished verifications are recorded in `final-verify-history.jsonl`.
+
 **Ports.** Protected port numbers and the lane port range live only in the machine settings (`~/.lanekeeper/machine.json`). Documents and briefs use names and get the number with `lanekeeper-port get <name> [--lane <lane>]`. The lane range starts at 41000 with 20 ports per lane, and lends named ports (web, web2, api, db, aux).
 
 ```

@@ -145,6 +145,23 @@ lanekeeper-slot reap --orphans
 lanekeeper-slot reap --orphans --kill
 ```
 
+**출하 최종 검증 잠금.** 출하 직전의 마지막 검증은 `lanekeeper-final-verify` 로 순서를 고정한다. 결함을 찾는 e2e 와 마지막 확인(게이트 · 단위 · DB 시험)을 같은 시간에 돌리면, 그 사이에 머지된 수리 때문에 확인 결과가 낡아 다시 돌리게 된다. 그래서 단계는 1 점검 보고만 → 2 전체 e2e → 3 수리 → 4 코드 동결 → 5 동결 커밋에서 게이트 · 단위 · DB 시험 1회 → 6 문서 · 버전 올림 순서로만 기록된다. 앞 단계가 끝나지 않았으면 다음 단계는 거부된다. 단계별 명령은 `project.final_verify.steps` 에 적는다.
+
+```
+lanekeeper-final-verify start --label 1.18 --allow-lane verify-e2e
+lanekeeper-final-verify run 1
+lanekeeper-final-verify run 2
+lanekeeper-final-verify done 3
+lanekeeper-final-verify freeze
+lanekeeper-final-verify run 5
+lanekeeper-final-verify done 6
+lanekeeper-final-verify end
+```
+
+잠금 파일은 `<git 공용 폴더>/lanekeeper/final-verify.json` 이라서 같은 저장소의 모든 워크트리가 같은 잠금을 본다. 잠금이 있는 동안 허용되지 않은 레인이 전체 시험 · 빌드 · 설치 · e2e · 브라우저를 돌리거나 시험 스택을 띄우고 멈추면 훅 `final-verify/guard` 가 막는다. 허용되는 것은 잠금을 만든 워크트리 폴더, 담당 레인, `--allow-lane` · `allow` 로 더한 레인이다. 시험 스택 명령은 기본 묶음(`docker compose up/down` 등)에 `project.final_verify.stack_patterns` 를 더해 판정한다. 잠금이 있으면 `lanekeeper-style brief` 가 지시서의 「금지」 절에 「최종 검증 중」 줄을 넣는다. 그 줄이 없는 지시서로 디스패치하면 훅이 넣을 줄을 알려 준다. 잠금을 만드는 일이 곧 사용 동의라서, 이 훅은 `.lanekeeper/config.json` 이 없는 저장소에서도 잠금이 있으면 동작한다(이때 `project.final_verify` 는 기본값). `LANEKEEPER_ACTIVE=0` 이면 동작하지 않는다.
+
+동결 뒤 통합 브랜치에 제품 코드(`project.final_verify.product_paths`) 변경이 들어오면, 다음 Bash 호출 때 바뀐 파일과 다시 돌릴 범위를 한 번 알린다. 범위는 바뀐 패키지의 단위 시험(`rerun.unit`)이고, 서버 코드가 바뀌었으면 DB 시험(`rerun.server`)도 들어간다. 이때 5단계는 실행되지 않는다. `lanekeeper-final-verify refreeze --reason <이유>` 로 동결을 옮기면 5단계와 6단계를 다시 한다. 끝낸 검증의 기록은 `final-verify-history.jsonl` 에 남는다.
+
 **포트.** 보호 포트와 레인 포트 대역의 숫자는 머신 설정(`~/.lanekeeper/machine.json`)에만 둔다. 문서와 지시서는 이름만 쓰고 `lanekeeper-port get <이름> [--lane <레인>]` 으로 숫자를 얻는다. 레인 대역은 41000 부터 레인마다 20칸이다. 레인마다 이름별 포트(web·web2·api·db·aux)를 빌려 준다.
 
 ```

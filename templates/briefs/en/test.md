@@ -16,6 +16,7 @@
 - If the project keeps a test case ledger, update it in the same change. Never reuse case IDs.
 
 ## Do not
+- {{final_verify}}
 - Retries, fixed sleeps, structure-bound selectors (use role and name based selectors).
 - Leaving test data in shared databases. Create and clean it up inside the test.
 - Using the owner's or production servers and databases. Use the test database and the lane ports only.
