@@ -534,3 +534,21 @@ test('real codegraph: an index copied from the main checkout opens in a new work
   assert.equal(git(lane, 'status', '--porcelain'), '?? lib/b.mjs')
   f.cleanup()
 })
+
+test('defaultRun: 출력이 버퍼 한도를 넘으면 자식이 띄운 프로세스까지 끝낸다(ENOBUFS)', async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lanekeeper-enobufs-')))
+  const pidFile = path.join(base, 'grand.pid')
+  const bin = path.join(base, 'noisy')
+  fs.writeFileSync(bin, `#!/bin/sh
+sleep 60 &
+echo $! > "${pidFile}"
+yes x | head -c 200000
+sleep 60
+`, { mode: 0o755 })
+  const r = cg.defaultRun(bin, [], { cwd: base, nice: false, maxBuffer: 1024, timeoutMs: 30_000 })
+  assert.notEqual(r.status, 0)
+  const grand = Number(fs.readFileSync(pidFile, 'utf8').trim())
+  const alive = () => { try { process.kill(grand, 0); return true } catch { return false } }
+  for (let i = 0; i < 40 && alive(); i++) await new Promise((res) => setTimeout(res, 50))
+  assert.equal(alive(), false)
+})
