@@ -214,7 +214,7 @@ The sample task is "Add a search box to the list screen". In a small app with on
 | 3 Mockup | Look at the mockups and pick one | `lanekeeper-decide new`, `lanekeeper-decide answer` | Decision record `docs/decisions/…` |
 | 4 Lane setup | Nothing | `lanekeeper-worktree create`, `lanekeeper-style brief`, `lanekeeper-check brief`, `lanekeeper-waves lane` | Lane worktree and brief |
 | 5 Lane run | Watch the board | Agent tool call, `lanekeeper-waves board` | Lane branch commit and report file |
-| 6 Review | Decide whether to send a return | `lanekeeper-check lane` | Nine-item verdict |
+| 6 Review | Decide whether to send a return | `lanekeeper-check lane` | Ten-item verdict |
 | 7 Integrate | Nothing | `lanekeeper-integrate`, `lanekeeper-test-report run` | Merge into the integration branch, result workbook |
 | 8 Report | Open the report page | `lanekeeper-art report` | Report HTML with before and after captures |
 | 9 Handoff | Clear the session with `/clear` | `lanekeeper-waves handoff archive` | `progress.md` and the archive |
@@ -419,7 +419,7 @@ The lane report holds the new HEAD, the test results and what remains. Review re
 
 ### 4.6 Review
 
-`/lanekeeper:review-lane` has Claude judge the nine items with `lanekeeper-check lane`. This is a screen change, so Claude opens the captures before passing `--captures-seen`, and checks that the served code carries the marker of this change (the `list-search` class name).
+`/lanekeeper:review-lane` has Claude judge the ten items with `lanekeeper-check lane`. This is a screen change, so Claude opens the captures before passing `--captures-seen`, and checks that the served code carries the marker of this change (the `list-search` class name).
 
 ```
 lanekeeper-check lane l1 --report ~/.lanekeeper-scratch/list-app/reports/l1.md \
@@ -439,6 +439,7 @@ Lane l1 review: pass
   ✓ 7. Served code marker — Marker found at http://127.0.0.1:41000/src/List.tsx
   ✓ 8. Test results — 1 passing tests reported
   – 9. Terms — Skipped: no glossary
+  – 10. UI result — Skipped: no verdict command (project.dsverify.verdict_command)
 ```
 
 Below is the first review. No captures or served URL were given, and the report wrote the test result as "passed 1 / failed 0", so the passed count could not be read.
@@ -454,6 +455,7 @@ Lane l1 review: 3 failed
   ✗ 7. Served code marker — Web UI change without a URL (--serve-url) and a marker (--marker) to check
   ✗ 8. Test results — The report has no test result (passed count)
   – 9. Terms — Skipped: no glossary
+  – 10. UI result — Skipped: no verdict command (project.dsverify.verdict_command)
 Return brief: .lanekeeper/briefs/l1-return-1.md
 ```
 

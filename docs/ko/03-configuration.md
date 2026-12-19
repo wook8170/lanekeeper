@@ -202,6 +202,7 @@ lanekeeper-config validate
 
 | 키 | 기본값 | 뜻 | 예 |
 |---|---|---|---|
+| `project.quality.categories` | `[]` | 기본 여덟 범주(`unit` · `integration` · `gate` · `e2e` · `uistab` · `usability` · `ux-adversarial` · `ship`) 밖에서 프로젝트가 더하는 결과 범주. `suites` 의 `category` 가 두 목록 어디에도 없으면 설정 오류다 | `["dsverify","rehearsal"]` |
 | `project.quality.results_root` | `"docs/test-results"` | 종류별 결과(`<버전>/<날짜>/<종류>-<HHMM>.json`·`.xlsx`), 색인, 버전 취합본을 두는 폴더(커밋) | 기본값 유지 |
 | `project.quality.raw_root` | `"test-results/runs"` | 실행 로그 같은 원자료 폴더(커밋 안 함) | 기본값 유지 |
 | `project.quality.version_file` | `"VERSION"` | 버전을 읽을 파일(첫 줄). 없으면 `package.json` 의 version | `"version.txt"` |
@@ -330,6 +331,7 @@ lanekeeper-config validate
 |---|---|---|---|
 | `project.review.guards` | `[]` | 검수 3번 항목에서 돌릴 명령. 항목은 `name`, `command` | `[{"name":"lint","command":"npm run lint"}]` |
 | `project.review.report_fields` | `["head","tests","remaining"]` | 레인 보고 파일에 있어야 할 항목 | `["head","tests"]` |
+| `project.dsverify.verdict_command` | `""` | 검수 10번 항목(화면 완성도 결과)에서 레인 워크트리에서 돌릴 판정 명령. 표준 출력에 `{ uiChanged, status, reasons, command }` JSON 하나를 쓴다. 비어 있으면 10번 항목을 건너뛴다 | `"pnpm -s dsverify:verdict --json"` |
 | `project.integrate.rules` | 아래 설명 | 충돌 분류 규칙. 항목은 `glob`, `kind`(`ledger` · `union` · `generated` · `code`). 앞에서부터 처음 맞는 규칙 | `[{"glob":"**/*.snap","kind":"generated"}]` |
 | `project.integrate.regenerate` | `[]` | 생성물 충돌 뒤 다시 만들 명령. 항목은 `name`, `command`, `glob` | `[{"name":"lock","command":"npm install","glob":"**/package-lock.json"}]` |
 | `project.integrate.guards` | `[]` | 병합한 작업 트리에서 돌릴 명령. 하나라도 실패하면 병합을 되돌린다 | `[{"name":"typecheck","command":"npm run typecheck"}]` |

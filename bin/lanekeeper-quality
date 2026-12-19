@@ -248,7 +248,7 @@ const COMMANDS = {
       warn(t('q.record.usage'))
       process.exit(2)
     }
-    const suite = S.suites[kind] || { id: kind, category: Q.CATEGORIES.includes(kind) ? kind : 'unit', thresholds: [] }
+    const suite = S.suites[kind] || { id: kind, category: S.categories.includes(kind) ? kind : 'unit', thresholds: [] }
     let parsed = { counts: Q.emptyCounts(), suites: [], failures: [] }
     if (typeof args.from === 'string') {
       try {

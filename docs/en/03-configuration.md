@@ -202,6 +202,7 @@ Placeholders are `{lane}`, `{date}`, `{slug}`, `{name}`, `{HHMM}`, `{stamp}` and
 
 | Key | Default | Meaning | Example |
 |---|---|---|---|
+| `project.quality.categories` | `[]` | Result categories the project adds to the eight built-in ones (`unit` · `integration` · `gate` · `e2e` · `uistab` · `usability` · `ux-adversarial` · `ship`). A suite `category` in neither list is a settings error | `["dsverify","rehearsal"]` |
 | `project.quality.results_root` | `"docs/test-results"` | Folder of the results per kind (`<version>/<date>/<kind>-<HHMM>.json` and `.xlsx`), the index and the version roll-ups (committed) | keep the default |
 | `project.quality.raw_root` | `"test-results/runs"` | Folder of raw files such as run logs (not committed) | keep the default |
 | `project.quality.version_file` | `"VERSION"` | File whose first line is the version. Without it, the version in `package.json` | `"version.txt"` |
@@ -330,6 +331,7 @@ A full example is in [examples/docs-sync-config.json](../../examples/docs-sync-c
 |---|---|---|---|
 | `project.review.guards` | `[]` | Commands run by review item 3. Entries have `name`, `command` | `[{"name":"lint","command":"npm run lint"}]` |
 | `project.review.report_fields` | `["head","tests","remaining"]` | Items a lane report must have | `["head","tests"]` |
+| `project.dsverify.verdict_command` | `""` | Verdict command run in the lane worktree by review item 10 (UI result). It prints one JSON object `{ uiChanged, status, reasons, command }` on stdout. Empty skips item 10 | `"pnpm -s dsverify:verdict --json"` |
 | `project.integrate.rules` | see below | Conflict classes. Entries have `glob` and `kind` (`ledger` · `union` · `generated` · `code`). The first matching rule wins | `[{"glob":"**/*.snap","kind":"generated"}]` |
 | `project.integrate.regenerate` | `[]` | Commands that rebuild generated files after a conflict. Entries have `name`, `command`, `glob` | `[{"name":"lock","command":"npm install","glob":"**/package-lock.json"}]` |
 | `project.integrate.guards` | `[]` | Commands run on the merged tree. Any failure rolls the merge back | `[{"name":"typecheck","command":"npm run typecheck"}]` |

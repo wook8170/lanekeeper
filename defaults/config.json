@@ -43,6 +43,7 @@
   "dispatch": { "brief": "deny", "exempt_agents": ["fork", "claude-code-guide", "statusline-setup"] },
   "waves": { "stale_min": 20 },
   "numbers": {},
+  "dsverify": { "verdict_command": "" },
   "review": { "guards": [], "report_fields": ["head", "tests", "remaining"] },
   "integrate": {
     "rules": [
@@ -59,6 +60,7 @@
   },
   "explain": { "links": [] },
   "quality": {
+    "categories": [],
     "results_root": "docs/test-results",
     "raw_root": "test-results/runs",
     "version_file": "VERSION",
