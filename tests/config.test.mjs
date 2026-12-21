@@ -147,6 +147,14 @@ test('schema: type, enum and range errors name the file and key', () => {
   for (const e of r.errors) assert.ok(e.file.endsWith('.json'), e.file)
 })
 
+test('schema: a suite category must be a built-in one or listed in quality.categories', () => {
+  const bad = sandbox({ project: { version: 1, quality: { suites: { dsverify: { category: 'dsverify' } } } } }).resolve()
+  assert.deepEqual(bad.errors.map((e) => [e.path, e.code]), [['project.quality.suites.dsverify.category', 'enum']])
+  assert.match(bad.errors[0].file, /\.lanekeeper\/config\.json$/)
+  const ok = sandbox({ project: { version: 1, quality: { categories: ['dsverify'], suites: { dsverify: { category: 'dsverify' }, unit: { category: 'unit' } } } } }).resolve()
+  assert.deepEqual(ok.errors, [])
+})
+
 test('schema: invalid JSON is reported, not thrown', () => {
   const r = sandbox({ project: '{ not json' }).resolve()
   assert.equal(r.errors.length, 1)

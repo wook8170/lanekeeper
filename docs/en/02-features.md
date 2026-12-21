@@ -18,7 +18,7 @@ This page explains when and how to use each feature, and ends with the 29 skills
 | Test result workbook and case ledger | Saves integration results as xlsx, manages test cases and defects | `lanekeeper-test-report`, `lanekeeper-cases`, `lanekeeper-defects`, `/lanekeeper:test-report` |
 | Quality results and the ship precheck | Keeps test results per kind by version and date, checks the required verifications before ship verification | `lanekeeper-quality`, the quality skills such as `/lanekeeper:quality-unit`, `/lanekeeper:ship-verify`, `/lanekeeper:quality-report` |
 | Docs sync | Finds the documents a change of screens or features affects, drafts the edits, recaptures and checks, and blocks a change that leaves a required document alone | `lanekeeper-docs`, `/lanekeeper:docs-sync` |
-| Review, integrate and report | Nine-item review, rule-based merge, artifact report | `lanekeeper-check lane`, `lanekeeper-integrate`, `lanekeeper-art`, `/lanekeeper:review-lane`, `/lanekeeper:integrate`, `/lanekeeper:report` |
+| Review, integrate and report | Ten-item review, rule-based merge, artifact report | `lanekeeper-check lane`, `lanekeeper-integrate`, `lanekeeper-art`, `/lanekeeper:review-lane`, `/lanekeeper:integrate`, `/lanekeeper:report` |
 | Mockup first | Blocks screen structure changes until a decision is recorded | `lanekeeper-decide`, `/lanekeeper:decide` |
 | Code standards | Puts the project's standards document and the readable code rules into briefs and checks them at the gate, at review and with a warning hook | `/lanekeeper:code-standards`, `lanekeeper-quality run code-standards` |
 | Docs search first | Puts the project's document index commands into briefs and the session start context, and at review advises citing the index in reports | `project.docs_search`, `/lanekeeper:review-lane` |
@@ -428,7 +428,7 @@ Type a skill in the Claude Code prompt as `/lanekeeper:<name>`. Claude also call
 | `/lanekeeper:lanes` | Shows and records the wave and lane board |
 | `/lanekeeper:pickup` | Takes over earlier work at the start of a session |
 | `/lanekeeper:resume` | Resumes an interrupted wave |
-| `/lanekeeper:review-lane` | Reviews a lane result against the nine items |
+| `/lanekeeper:review-lane` | Reviews a lane result against the ten items |
 | `/lanekeeper:integrate` | Merges reviewed lanes into the integration branch |
 | `/lanekeeper:test-report` | Runs the verification and keeps the result as a workbook |
 | `/lanekeeper:quality-unit` | Runs the unit tests and keeps the result per kind |

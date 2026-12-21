@@ -1,6 +1,6 @@
 ---
 name: review-lane
-description: Review a lane's result against the nine review items (HEAD, report, guards, failure before the fix, brief scope, captures, served code, test results, terms) plus the code standards items the checks cannot see when the project names a standards document and the readable code items (a fresh-eyes check with a few tasks, pieces cut in statement order, shared bundles, too many inputs), and send a return brief to the lane when an item fails. Use when the user runs /lanekeeper:review-lane, when a lane reports back, or when the lane board shows a lane waiting for review.
+description: Review a lane's result against the ten review items (HEAD, report, guards, failure before the fix, brief scope, captures, served code, test results, terms, UI result) plus the code standards items the checks cannot see when the project names a standards document and the readable code items (a fresh-eyes check with a few tasks, pieces cut in statement order, shared bundles, too many inputs), and send a return brief to the lane when an item fails. Use when the user runs /lanekeeper:review-lane, when a lane reports back, or when the lane board shows a lane waiting for review.
 ---
 
 # Lanekeeper review-lane
@@ -24,7 +24,7 @@ The checks are mechanical and run with `lanekeeper-check lane`. The report file 
 5. Exit 0: the lane is marked done in the ledger. Go on with `/lanekeeper:integrate`.
 6. Exit 1: a return brief was written to `.lanekeeper/briefs/<lane>-return-<n>.md` and the ledger counts one return. Show the user the failed items and ask whether to send the brief back. If yes, dispatch it to the same lane (same `lane=` marker) with the routed model.
 
-## The nine items
+## The ten items
 
 | # | Item | Fails when |
 |---|---|---|
@@ -37,6 +37,7 @@ The checks are mechanical and run with `lanekeeper-check lane`. The report file 
 | 7 | Served code marker | web UI change without `--serve-url`/`--marker`, or the served code lacks the marker |
 | 8 | Test results | lane: no passed count or failures in the report; integration/final: no committed workbook for this HEAD |
 | 9 | Terms | `lanekeeper-check terms` grew over its baseline or a new term is not queued for `/lanekeeper:decide` (no glossary or no check = skip) |
+| 10 | UI result | the JSON status of `project.dsverify.verdict_command` is `missing`, `stale` or `failed`; `unmeasurable` does not fail and is recorded as waiting for the main session to measure again before merging (no command or no UI change = skip) |
 
 A UI change is a changed file matching `project.mockup.ui_globs`, or, without globs, a `.tsx/.jsx/.vue/.svelte/.html/.css` file in a `web-ui` project.
 

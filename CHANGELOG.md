@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+- 레인 검수(`lanekeeper-check lane`)에 10번 항목 「화면 완성도 결과」(`uiverify`)를 더했다. 저장소가 `project.dsverify.verdict_command` 에 적은 판정 명령을 레인 워크트리에서 부르고, 표준 출력의 JSON(`{ uiChanged, status, reasons, command }`)을 읽는다. 상태가 `missing` · `stale` · `failed` 면 실패이고, 되돌림 지시서에 사유와 측정 명령이 들어간다. `unmeasurable`(부하로 못 잼)은 실패로 보지 않는다. 대신 `--record` 일 때 원장에 `uiverify skip pending-remeasure` 기록을 남겨 메인이 합치기 전에 다시 재게 한다. UI 변경이 없거나(`uiChanged: false`) 명령이 없으면 건너뛴다
+- 설정 `project.quality.categories`: 결과 범주를 프로젝트가 더한다. 기본 여덟 범주(`unit` · `integration` · `gate` · `e2e` · `uistab` · `usability` · `ux-adversarial` · `ship`)와 이 목록에 없는 `quality.suites.*.category` 는 같은 설정 파일의 검사(`checkQuality`)에서 오류로 잡는다
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

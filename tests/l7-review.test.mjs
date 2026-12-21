@@ -1,4 +1,4 @@
-// L7: /lanekeeper:review-lane — every one of the nine items with a passing and a failing sample,
+// L7: /lanekeeper:review-lane — every one of the ten items with a passing and a failing sample,
 // the return brief and the ledger record.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -54,11 +54,11 @@ function setup({ files = { 'src/a.ts': 'export const a = 2\n' }, config = {}, br
 }
 const item = (r, id) => r.items.find((i) => i.id === id)
 
-test('nine items, in order, all pass or skip on a clean lane', async () => {
+test('ten items, in order, all pass or skip on a clean lane', async () => {
   const s = setup()
   const r = await s.run()
   assert.deepEqual(r.items.map((i) => i.id), R.ITEMS)
-  assert.deepEqual(r.items.map((i) => i.n), [1, 2, 3, 4, 5, 6, 7, 8, 9])
+  assert.deepEqual(r.items.map((i) => i.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   assert.equal(r.verdict, 'pass', JSON.stringify(r.items))
 })
 
@@ -210,6 +210,65 @@ test('9 terms: skip without a glossary or the check; fail grew or unqueued; pass
   assert.equal(item(await s.run({ termsRunner: () => ({ status: 0, json: { new_terms: ['sync'], queued: ['sync'] } }) }), 'terms').status, 'pass')
 })
 
+// A verdict runner that prints `doc` and exits like the repository command (0 met, 1 not met).
+const verdict = (doc, status = 1) => () => ({ status, json: doc })
+const UI_CFG = { dsverify: { verdict_command: 'pnpm -s dsverify:verdict --json' } }
+
+test('10 uiverify: skip without a command or a UI change; pass ok and exempt; skip pending when unmeasured', async () => {
+  assert.equal(item(await setup().run(), 'uiverify').code, 'uiverify.none')
+  const s = setup({ config: UI_CFG })
+  assert.equal(item(await s.run({ verdictRunner: verdict({ uiChanged: false, status: 'ok', reasons: [] }, 0) }), 'uiverify').code, 'uiverify.na')
+  const ok = item(await s.run({ verdictRunner: verdict({ uiChanged: true, status: 'ok', screens: ['a', 'b'], reasons: [] }, 0) }), 'uiverify')
+  assert.deepEqual([ok.status, ok.code, ok.vars.n], ['pass', 'uiverify.ok', 2])
+  assert.equal(item(await s.run({ verdictRunner: verdict({ uiChanged: true, status: 'exempt', reasons: ['baseline not locked'] }, 0) }), 'uiverify').status, 'pass')
+  const r = await s.run({ verdictRunner: verdict({ uiChanged: true, status: 'unmeasurable', reasons: ['perf load 31'] }, 0) })
+  assert.deepEqual([item(r, 'uiverify').status, item(r, 'uiverify').code], ['skip', 'uiverify.pending'])
+  assert.equal(r.verdict, 'pass')
+})
+
+test('10 uiverify: missing, stale and failed fail with the reasons and the command; unreadable output fails', async () => {
+  const s = setup({ config: UI_CFG })
+  for (const status of ['missing', 'stale', 'failed']) {
+    const r = await s.run({ verdictRunner: verdict({ uiChanged: true, status, reasons: ['route:/x no result'], command: 'pnpm dsverify:run --changed --base abc' }) })
+    const u = item(r, 'uiverify')
+    assert.deepEqual([u.status, u.code], ['fail', `uiverify.${status}`])
+    assert.equal(u.vars.command, 'pnpm dsverify:run --changed --base abc')
+    assert.match(u.vars.reasons, /route:\/x/)
+    assert.equal(r.verdict, 'fail')
+  }
+  assert.equal(item(await s.run({ verdictRunner: () => ({ status: 2, json: null }) }), 'uiverify').code, 'uiverify.unreadable')
+  assert.equal(item(await s.run({ verdictRunner: verdict({ uiChanged: true, status: 'odd' }) }), 'uiverify').code, 'uiverify.unreadable')
+})
+
+test('10 uiverify: the default runner runs the command in the lane worktree and reads its stdout JSON', async () => {
+  const doc = { uiChanged: true, status: 'stale', reasons: ['a.css changed after the run'], command: 'measure' }
+  const s = setup({ config: { dsverify: { verdict_command: `echo noise >&2; pwd > where.txt; echo '${JSON.stringify(doc)}'; exit 1` } } })
+  const u = item(await s.run({ laneDir: s.repo }), 'uiverify')
+  assert.deepEqual([u.status, u.code, u.vars.command], ['fail', 'uiverify.stale', 'measure'])
+  assert.equal(fs.realpathSync(fs.readFileSync(path.join(s.repo, 'where.txt'), 'utf8').trim()), fs.realpathSync(s.repo))
+})
+
+test('10 uiverify: lanekeeper-check lane writes the command into the return brief; --record keeps a pending note', () => {
+  const doc = { uiChanged: true, status: 'missing', reasons: ['no result file'], command: 'pnpm dsverify:run --changed --base abc' }
+  const s = setup({ config: { dsverify: { verdict_command: `echo '${JSON.stringify(doc)}'; exit 1` } } })
+  const r = bin('lanekeeper-check', ['lane', 'l5', '--head', s.head, '--report', s.report], s.env, s.repo)
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stdout, /10\. UI result/)
+  const brief = fs.readFileSync(path.join(s.repo, '.lanekeeper', 'briefs', 'l5-return-1.md'), 'utf8')
+  assert.match(brief, /pnpm dsverify:run --changed --base abc/)
+  assert.ok(checkBrief(brief).ok)
+
+  const sd = path.join(git(s.repo, 'rev-parse', '--absolute-git-dir'), 'lanekeeper')
+  W.initWave(sd, { id: 'w2', title: 'w2' })
+  W.addLane(sd, 'w2', { lane: 'l6' })
+  const pending = { verdict: 'pass', items: [{ n: 10, id: 'uiverify', status: 'skip', code: 'uiverify.pending', vars: { reasons: 'perf load 31' } }] }
+  R.recordReview(s.repo, 'w2', 'l6', pending, 'pass')
+  const lane = W.readWaves(sd).waves[0].lanes[0]
+  assert.equal(lane.status, 'done')
+  assert.deepEqual(lane.verifications.map((v) => [v.name, v.result]), [['review', 'pass'], ['uiverify', 'skip']])
+  assert.match(lane.verifications[1].detail, /^pending-remeasure: perf load 31/)
+})
+
 test('return brief: filled template passes the dispatch brief check (ko and en)', () => {
   const fx = makeEnv()
   for (const lang of ['ko', 'en']) {
@@ -255,6 +314,7 @@ test('every review code has a ko and en message', async () => {
   assert.ok(codes.length >= 30)
   for (const lang of ['ko', 'en']) {
     const t = translator(lang)
-    for (const k of [...codes, ...R.ITEMS.flatMap((i) => [`review.item.${i}`, `review.fix.${i}`])]) assert.notEqual(t(k), k, `${lang} ${k}`)
+    const ui = ['none', 'na', 'ok', 'exempt', 'pending', 'missing', 'stale', 'failed', 'unreadable'].map((c) => `review.uiverify.${c}`)
+    for (const k of [...codes, ...ui, ...R.ITEMS.flatMap((i) => [`review.item.${i}`, `review.fix.${i}`])]) assert.notEqual(t(k), k, `${lang} ${k}`)
   }
 })

@@ -53,7 +53,7 @@ The full example is `examples/code-standards-config.json` in the plugin. Check t
 
 **Gate.** With `checks` set, the quality kind `code-standards` (category gate) appears. Each command is one step, and every step runs even when an earlier one fails. Run it with `lanekeeper-quality run code-standards` or `lanekeeper-quality run --category gate`. A suite of the same name in `quality.suites` replaces it.
 
-**Review.** After the nine checked items, `/lanekeeper:review-lane` checks by hand what the gate cannot see: a commit of characterization tests before the split, no `-u` after the move, kept text, responses, status codes, test handles, order and log formats, no re-export files, no protected module imported outside the protected paths, and no allowance for new files and functions. A failed item goes back as a finding of the return brief.
+**Review.** After the ten checked items, `/lanekeeper:review-lane` checks by hand what the gate cannot see: a commit of characterization tests before the split, no `-u` after the move, kept text, responses, status codes, test handles, order and log formats, no re-export files, no protected module imported outside the protected paths, and no allowance for new files and functions. A failed item goes back as a finding of the return brief.
 
 **Warning hook.** With `warn_hook` set to `true`, the PreToolUse hook `codestd/warn` looks at code files (`.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, and the `.mjs` and `.cjs` forms) written with Write, Edit or MultiEdit. It compares the new text with the text it replaces and warns only about these forms when they are new:
 

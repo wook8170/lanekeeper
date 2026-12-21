@@ -389,7 +389,7 @@ The workbook goes to `paths.test_results` (default `docs/test-results/<date>/<na
 
 When a lane finishes, the main session reviews it (`/lanekeeper:review-lane`), integrates it (`/lanekeeper:integrate`) and reports (`/lanekeeper:report`). Scripts make the calls; the user is asked only what needs a person (send a return brief or not, finish at "ready to merge").
 
-**Review.** `lanekeeper-check lane <lane>` judges nine items. The lane report file is the source of truth and is compared with the returned message.
+**Review.** `lanekeeper-check lane <lane>` judges ten items. The lane report file is the source of truth and is compared with the returned message.
 
 | # | Item | Fails when |
 |---|---|---|
@@ -402,8 +402,11 @@ When a lane finishes, the main session reviews it (`/lanekeeper:review-lane`), i
 | 7 | Served code marker | web UI change and the served code lacks the change's marker |
 | 8 | Test results | lane: no passed count or failures in the report; integration/final: no committed workbook for this HEAD |
 | 9 | Terms | `lanekeeper-check terms` grew over its baseline, or a new term is not queued for `/lanekeeper:decide` (no glossary or no check = skip) |
+| 10 | UI result | the JSON of `dsverify.verdict_command` says `missing`, `stale` or `failed`; `unmeasurable` (not measured under load) does not fail and is recorded as waiting for the main session to measure again (no command or no UI change = skip) |
 
 A UI change is a changed file matching `mockup.ui_globs`. When that list is empty, screen files (`.tsx`, `.vue`, `.css` and so on) of a `web-ui` project count. A failed item writes a return brief to `.lanekeeper/briefs/<lane>-return-<n>.md`, in a form that passes the dispatch check. With `--wave W --record` the review goes into the ledger: a pass marks the lane done, a fail counts one return.
+
+The repository supplies the verdict command of item 10. It prints one JSON object `{ uiChanged, status, reasons, command }` on stdout, with `status` one of `ok`, `exempt`, `missing`, `stale`, `failed`, `unmeasurable`. The command also looks at uncommitted changes in the lane worktree, so a UI change a lane hands back without a commit is caught too.
 
 **Integration.** `lanekeeper-integrate <lane-branch>` makes a trial merge (`--no-commit --no-ff`) in the integration worktree and classifies the conflicts.
 

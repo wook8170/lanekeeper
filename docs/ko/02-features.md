@@ -18,7 +18,7 @@ Lanekeeper 의 기능은 세 가지 방식으로 동작한다. 훅은 Claude Cod
 | 시험 결과 엑셀·케이스 원장 | 통합 검증 결과를 xlsx 로 저장, 시험 케이스와 결함 관리 | `lanekeeper-test-report`, `lanekeeper-cases`, `lanekeeper-defects`, `/lanekeeper:test-report` |
 | 품질 결과 보관·출하 검증 관문 | 종류별 시험 결과를 버전·날짜별로 보관, 출하 검증 전 선행 검증 확인 | `lanekeeper-quality`, `/lanekeeper:quality-unit` 등 품질 스킬, `/lanekeeper:ship-verify`, `/lanekeeper:quality-report` |
 | 문서 현행화 | 화면·기능 변경에서 고칠 문서를 찾아 초안·재촬영·검사까지 진행, 필수 문서를 안 고친 변경을 막음 | `lanekeeper-docs`, `/lanekeeper:docs-sync` |
-| 검수·취합·보고 | 9항목 검수, 규칙 기반 병합, 아티팩트 보고 | `lanekeeper-check lane`, `lanekeeper-integrate`, `lanekeeper-art`, `/lanekeeper:review-lane`, `/lanekeeper:integrate`, `/lanekeeper:report` |
+| 검수·취합·보고 | 10항목 검수, 규칙 기반 병합, 아티팩트 보고 | `lanekeeper-check lane`, `lanekeeper-integrate`, `lanekeeper-art`, `/lanekeeper:review-lane`, `/lanekeeper:integrate`, `/lanekeeper:report` |
 | 시안 먼저 | 화면 구조 변경을 결정 기록 전에 막음 | `lanekeeper-decide`, `/lanekeeper:decide` |
 | 코드 작성 기준 | 프로젝트 기준 문서와 읽기 쉬운 코드 기준을 지시서에 넣고, 게이트·검수·경고 훅에서 확인 | `/lanekeeper:code-standards`, `lanekeeper-quality run code-standards` |
 | 문서 색인 우선 | 프로젝트가 정한 문서 색인 명령을 지시서와 세션 시작 문맥에 넣고, 검수에서 보고의 근거 표기를 권고 | `project.docs_search`, `/lanekeeper:review-lane` |
@@ -428,7 +428,7 @@ lanekeeper-token status
 | `/lanekeeper:lanes` | 웨이브·레인 진행판을 보여 주고 기록한다 |
 | `/lanekeeper:pickup` | 세션 시작 때 이전 작업을 이어받는다 |
 | `/lanekeeper:resume` | 중단된 웨이브를 재개한다 |
-| `/lanekeeper:review-lane` | 레인 결과를 9항목으로 검수한다 |
+| `/lanekeeper:review-lane` | 레인 결과를 10항목으로 검수한다 |
 | `/lanekeeper:integrate` | 검수를 통과한 레인을 통합 브랜치에 합친다 |
 | `/lanekeeper:test-report` | 검증을 돌리고 결과를 엑셀로 남긴다 |
 | `/lanekeeper:quality-unit` | 단위 시험을 돌리고 종류별 결과로 보관한다 |

@@ -212,7 +212,7 @@ Lanekeeper 점검
 | 3 시안 | 시안을 보고 하나를 고른다 | `lanekeeper-decide new`, `lanekeeper-decide answer` | 결정 문서 `docs/decisions/…` |
 | 4 레인 준비 | 없음 | `lanekeeper-worktree create`, `lanekeeper-style brief`, `lanekeeper-check brief`, `lanekeeper-waves lane` | 레인 워크트리와 지시서 |
 | 5 레인 실행 | 진행판을 본다 | Agent 도구 호출, `lanekeeper-waves board` | 레인 브랜치 커밋과 보고 파일 |
-| 6 검수 | 되돌림을 보낼지 정한다 | `lanekeeper-check lane` | 9항목 판정 |
+| 6 검수 | 되돌림을 보낼지 정한다 | `lanekeeper-check lane` | 10항목 판정 |
 | 7 취합 | 없음 | `lanekeeper-integrate`, `lanekeeper-test-report run` | 통합 브랜치 병합, 시험 결과 엑셀 |
 | 8 보고 | 보고 페이지를 연다 | `lanekeeper-art report` | 전후 캡처가 든 보고 HTML |
 | 9 인계 | `/clear` 로 세션을 정리한다 | `lanekeeper-waves handoff archive` | `progress.md` 와 아카이브 |
@@ -417,7 +417,7 @@ w1/l1      진행*  opus  impl-multi  1/0          0/2    0/0        0     0m
 
 ### 4.6 검수
 
-`/lanekeeper:review-lane` 을 실행하면 Claude 가 `lanekeeper-check lane` 으로 9항목을 판정한다. 화면 변경이므로 캡처를 직접 열어 본 뒤 `--captures-seen` 을 붙이고, 서빙 중인 코드에 이번 변경의 표식(`list-search` 클래스 이름)이 있는지도 확인한다.
+`/lanekeeper:review-lane` 을 실행하면 Claude 가 `lanekeeper-check lane` 으로 10항목을 판정한다. 화면 변경이므로 캡처를 직접 열어 본 뒤 `--captures-seen` 을 붙이고, 서빙 중인 코드에 이번 변경의 표식(`list-search` 클래스 이름)이 있는지도 확인한다.
 
 ```
 lanekeeper-check lane l1 --report ~/.lanekeeper-scratch/list-app/reports/l1.md \
@@ -437,6 +437,7 @@ lanekeeper-check lane l1 --report ~/.lanekeeper-scratch/list-app/reports/l1.md \
   ✓ 7. 서빙 코드 표식 — http://127.0.0.1:41000/src/List.tsx 에 표식 있음
   ✓ 8. 시험 결과 — 시험 1건 통과 보고
   – 9. 용어 — 용어 사전이 없어 건너뜀
+  – 10. 화면 완성도 결과 — 판정 명령이 설정되지 않아 건너뜀(project.dsverify.verdict_command)
 ```
 
 아래는 같은 레인의 첫 검수 결과다. 이때는 캡처와 서빙 주소를 넘기지 않았다. 또 보고 파일에 시험 결과를 「통과 1 / 실패 0」으로 적어서 검수가 통과 수를 읽지 못했다.
@@ -452,6 +453,7 @@ lanekeeper-check lane l1 --report ~/.lanekeeper-scratch/list-app/reports/l1.md \
   ✗ 7. 서빙 코드 표식 — 웹 UI 변경인데 확인할 주소(--serve-url)와 표식(--marker)이 없습니다
   ✗ 8. 시험 결과 — 보고에 시험 결과(통과 수)가 없습니다
   – 9. 용어 — 용어 사전이 없어 건너뜀
+  – 10. 화면 완성도 결과 — 판정 명령이 설정되지 않아 건너뜀(project.dsverify.verdict_command)
 되돌림 지시서: .lanekeeper/briefs/l1-return-1.md
 ```
 

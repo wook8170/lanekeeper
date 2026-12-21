@@ -10,7 +10,7 @@
 //   lanekeeper-check lane <lane> [--head SHA] [--base REF] [--report FILE] [--return FILE] [--brief FILE]
 //                 [--lane-dir DIR] [--capture FILE]... [--captures-seen] [--serve-url URL --marker TEXT]
 //                 [--stage lane|integration|final] [--scope GLOB,...] [--wave W --record] [--json]
-//                                     the nine review items of /lanekeeper:review-lane (exit 1 = a fail;
+//                                     the ten review items of /lanekeeper:review-lane (exit 1 = a fail;
 //                                     a return brief is written for the lane)
 import fs from 'node:fs'
 import path from 'node:path'

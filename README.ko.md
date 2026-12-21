@@ -422,7 +422,7 @@ lanekeeper-check test-results [--json] [--require-pass]
 
 레인이 끝나면 메인 세션은 검수(`/lanekeeper:review-lane`) → 취합(`/lanekeeper:integrate`) → 보고(`/lanekeeper:report`) 순서로 진행한다. 판정은 스크립트가 하고, 사람이 정할 것(되돌림을 보낼지, 병합 준비를 마칠지)만 묻는다.
 
-**검수.** `lanekeeper-check lane <레인>` 이 9항목을 판정한다. 레인 보고 파일을 정본으로 읽고 반환 메시지와 대조한다.
+**검수.** `lanekeeper-check lane <레인>` 이 10항목을 판정한다. 레인 보고 파일을 정본으로 읽고 반환 메시지와 대조한다.
 
 | # | 항목 | 실패 조건 |
 |---|---|---|
@@ -435,8 +435,11 @@ lanekeeper-check test-results [--json] [--require-pass]
 | 7 | 서빙 코드 표식 | 웹 UI 변경인데 서빙 중인 코드에 변경 표식이 없음 |
 | 8 | 시험 결과 | 레인: 보고에 통과 수가 없거나 실패가 있음. 통합·최종: 해당 HEAD 의 결과 엑셀이 커밋되지 않음 |
 | 9 | 용어 | `lanekeeper-check terms` 가 기준선보다 늘었거나 새 용어가 `/lanekeeper:decide` 대기 목록에 없음(사전·검사가 없으면 건너뜀) |
+| 10 | 화면 완성도 결과 | `dsverify.verdict_command` 의 JSON 상태가 `missing` · `stale` · `failed` 임. `unmeasurable`(부하로 못 잼)은 막지 않고 원장에 「메인 재측정 대기」로 남긴다(명령이 없거나 UI 변경이 없으면 건너뜀) |
 
 UI 변경은 `mockup.ui_globs` 에 맞는 파일이 바뀐 경우다. 이 값이 비어 있으면 `web-ui` 프로젝트의 화면 파일(`.tsx` `.vue` `.css` 등)로 판단한다. 실패 항목이 있으면 `.lanekeeper/briefs/<레인>-return-<번호>.md` 에 되돌림 지시서를 만든다. 이 지시서는 디스패치 검사를 통과하는 형식이다. `--wave W --record` 를 주면 원장에 검수 결과를 남기고, 통과면 완료, 실패면 되돌림 1회로 기록한다.
+
+10번 항목의 판정 명령은 저장소가 정한다. 명령은 표준 출력에 `{ uiChanged, status, reasons, command }` 꼴의 JSON 하나를 쓴다. `status` 는 `ok` · `exempt` · `missing` · `stale` · `failed` · `unmeasurable` 가운데 하나다. 판정 명령이 레인 워크트리의 미커밋 변경까지 보므로, 레인이 커밋하지 않고 넘긴 UI 변경도 잡힌다.
 
 **취합.** `lanekeeper-integrate <레인 브랜치>` 는 통합 워크트리에서 시험 병합(`--no-commit --no-ff`)을 하고 충돌을 분류한다.
 

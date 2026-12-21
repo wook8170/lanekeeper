@@ -97,6 +97,11 @@ test('head: required keys, schema and counts are checked', () => {
   const h = Q.makeHead({ kind: 'unit', category: 'unit', version: '1', commit: 'a', branch: 'b', startedAt: 's', endedAt: 'e', env: {}, verdict: 'passed', counts: { total: 1, passed: 1 }, files: {} })
   assert.deepEqual(Q.validateHead(h), [])
   assert.deepEqual(Q.validateHead({ ...h, category: 'x', verdict: 'ok' }), ['category x', 'verdict ok'])
+  // a project category (project.quality.categories) is accepted when passed in
+  const own = Q.qualitySettings({ project: { quality: { categories: ['dsverify'], suites: { dsverify: {}, other: {} } } } })
+  assert.deepEqual([own.suites.dsverify.category, own.suites.other.category], ['dsverify', 'unit'])
+  assert.ok(own.categories.includes('ship') && own.categories.includes('dsverify'))
+  assert.deepEqual(Q.validateHead({ ...h, category: 'dsverify' }, own.categories), [])
   const { files, ...noFiles } = h
   assert.deepEqual(Q.validateHead(noFiles), ['missing files'])
   assert.match(Q.isoLocal(new Date(2026, 9, 18, 22, 5, 1)), /^2026-10-18T22:05:01\.000[+-]\d{2}:\d{2}$/)
