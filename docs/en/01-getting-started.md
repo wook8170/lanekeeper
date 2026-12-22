@@ -92,8 +92,8 @@ claude plugin list
 Installed plugins:
 
   ❯ lanekeeper@wook8170-plugins
-    Version: 0.3.0
-    Read from: ~/.claude/plugins/cache/wook8170-plugins/lanekeeper/0.3.0
+    Version: 0.3.1
+    Read from: ~/.claude/plugins/cache/wook8170-plugins/lanekeeper/0.3.1
     Scope: user
     Status: ✔ enabled
 ```
